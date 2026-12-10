@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Chocoweb</title>
+  <link rel="preload" href="/fonts/vt323-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/press-start-2p-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/screen.css">
+  <link rel="stylesheet" href="/css/duel.css">
+</head>
+<body>
+  <div class="stage" id="stage">
+    <canvas id="noel" class="noel" width="384" height="216" aria-hidden="true" hidden></canvas>
+    <header class="top">
+      <p class="brand"><span class="branch">main</span><span class="sep">/</span><b>chocoweb</b><span class="note"><span class="hash">#</span> <span id="event-name"></span></span></p>
+      <time id="clock" class="clock">--:--:--</time>
+    </header>
+    <main id="scene" class="scene-host" aria-live="polite"></main>
+    <footer class="foot">
+      <p id="link" class="link"><span class="dot" id="link-dot"></span><span id="link-text">conectando</span></p>
+      <p id="sample" class="sample" hidden>datos de ejemplo</p>
+      <p class="tail"><button id="music" class="snd" type="button" data-state="off" aria-pressed="false" title="Música de esta pantalla (tecla M)">música: off</button><button id="sfx" class="snd" type="button" data-state="off" aria-pressed="false" title="Efectos de esta pantalla (tecla E)">efectos: off</button><span id="rev" class="rev"></span></p>
+    </footer>
+    <div id="props" class="props" aria-hidden="true"></div>
+    <div id="duel" class="duel" aria-hidden="true" hidden></div>
+    <canvas id="fx" class="fx" width="128" height="72" aria-hidden="true"></canvas>
+    <pre id="boot" class="boot" aria-hidden="true"></pre>
+  </div>
+  <script type="module" src="/js/screen.js"></script>
+</body>
+</html>

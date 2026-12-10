@@ -1,0 +1,313 @@
+---
+name: Chocoweb
+description: Marcador en vivo para un evento de un día. Una consola de juego retro en negro cacao con dos voces pixel, un prompt de git en el marco y una fila invertida que marca lo actual.
+colors:
+  ground: "oklch(14.5% 0.012 55)"
+  raise: "oklch(19.5% 0.018 52)"
+  raise-2: "oklch(25% 0.022 50)"
+  line: "oklch(34% 0.016 55)"
+  line-strong: "oklch(52% 0.016 55)"
+  ink: "oklch(98.5% 0.004 85)"
+  ink-2: "oklch(86% 0.008 75)"
+  ink-3: "oklch(72% 0.01 70)"
+  cursor: "oklch(98.5% 0.004 85)"
+  on-cursor: "oklch(14.5% 0.012 55)"
+  on-cursor-2: "oklch(36% 0.014 55)"
+  changed: "oklch(84% 0.15 78)"
+  on-changed: "oklch(18% 0.03 60)"
+  mascot: "oklch(70% 0.13 45)"
+  noel-red: "oklch(62% 0.19 27)"
+  noel-green: "oklch(68% 0.15 150)"
+  ok: "oklch(82% 0.16 155)"
+  bad: "oklch(76% 0.16 25)"
+typography:
+  display:
+    fontFamily: "Press Start 2P, VT323, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "36u"
+    fontWeight: 400
+    lineHeight: 0.92
+  title:
+    fontFamily: "Press Start 2P, VT323, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "4.8u"
+    fontWeight: 400
+    lineHeight: 1.3
+  game-small:
+    fontFamily: "Press Start 2P, VT323, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "2.4u"
+    fontWeight: 400
+    lineHeight: 1.4
+  lead:
+    fontFamily: "VT323, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "5.6u"
+    fontWeight: 400
+    lineHeight: 1.1
+  body:
+    fontFamily: "VT323, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "4.4u"
+    fontWeight: 400
+    lineHeight: 1.15
+  meta:
+    fontFamily: "VT323, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "3.2u"
+    fontWeight: 400
+    lineHeight: 1.2
+  control-body:
+    fontFamily: "VT323, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.3
+  control-lead:
+    fontFamily: "VT323, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "1.1rem"
+    fontWeight: 400
+    lineHeight: 1.3
+  control-small:
+    fontFamily: "VT323, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "0.9rem"
+    fontWeight: 400
+    lineHeight: 1.4
+  control-heading:
+    fontFamily: "Press Start 2P, VT323, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "0.8rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  control-title:
+    fontFamily: "Press Start 2P, VT323, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "1.2rem"
+    fontWeight: 400
+    lineHeight: 1.4
+rounded:
+  none: "0"
+spacing:
+  u: "1/192 del ancho del escenario (10px en 1920x1080)"
+  stage-pad: "7u"
+  row-pad: "1.5rem"
+  control-gap: "1rem"
+components:
+  button:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "0.45rem 1rem"
+    height: "2.5rem"
+  button-primary:
+    backgroundColor: "{colors.cursor}"
+    textColor: "{colors.on-cursor}"
+    rounded: "{rounded.none}"
+    padding: "0.45rem 1rem"
+    height: "2.5rem"
+  row-cursor:
+    backgroundColor: "{colors.cursor}"
+    textColor: "{colors.on-cursor}"
+    rounded: "{rounded.none}"
+  row-changed:
+    backgroundColor: "{colors.changed}"
+    textColor: "{colors.on-changed}"
+    rounded: "{rounded.none}"
+---
+
+# Design System: Chocoweb
+
+## Overview
+
+**Creative North Star: "La consola de la sala"**
+
+Una sala a media luz, un proyector y una consola de juego que alguien dejó abierta en una terminal: un prompt de git arriba, datos en columnas en el medio y una fila invertida que marca dónde está el cursor. El negro es cacao y no azul, el blanco es el texto, y lo demás se resuelve con líneas de un píxel y letras hechas de cuadrados.
+
+El sistema sale del direction contract de la superficie `/pantalla` (semilla `seed:6d6e2b14ddc39738`, puesto 4 de 7) y de lo que el usuario descartó: nada de diapositiva corporativa, nada difícil de leer de lejos, nada que parezca ruleta de casino. En la segunda ronda el usuario pidió explícitamente transiciones "de píxeles o tipo hacker", una tipografía pixel y sonido 8-bit. Eso abrió la puerta al movimiento y a la voz de consola, pero no a la paleta: sigue sin haber verde fósforo, ni degradados, ni sombras, ni esquinas redondeadas, y la ruleta sigue siendo una columna de texto que cae, sin luces ni dorados.
+
+**Key Characteristics:**
+- Dos voces pixel: Press Start 2P para lo que se juega (contador, títulos, nombres de juego, puntos, marca) y VT323 para lo que se lee (filas, nombres, etiquetas, ayudas). Los dos solo existen en peso 400.
+- Fondo negro cacao y texto blanco. Los dos grises de texto siguen pasando 7:1 sobre el fondo.
+- Cero radios, cero sombras. Las superficies se separan con líneas de 1px.
+- Lo actual se invierte: la fila del cursor es blanca con texto oscuro.
+- El marco superior es un prompt de git: `main/chocoweb # Chocolatada de Sistemas`. El evento es una rama.
+- Los números llevan formato de dirección (`0x0004`, `rev 0x0013`) donde ordenan algo, no como adorno.
+- Dos mascotas pixel cruzan el pie de vez en cuando: Claude (terracota) y Codex (una nube blanca con `>_`). A veces pelean. Son adorno que no sale de los datos.
+- En diciembre el borde se viste de Navidad (nieve, una guirnalda, gorros, regalos) con dos colores que solo existen para eso.
+- Un empate en el sorteo se resuelve en un duelo pixel a pantalla completa: dos luchadores con la inicial del nombre sobre la cabeza y un solo ganador.
+- El contador es el protagonista de su escena: cuatro cifras gigantes en una cuadrícula de 2 por 2 y nada más.
+
+## Colors
+
+Un negro con un grado de calor, blanco para casi todo y un solo ámbar con trabajo propio.
+
+### Primary
+- **Blanco cursor** (`oklch(98.5% 0.004 85)`): el texto principal y, invertido, la fila actual o seleccionada. En `/control` también es el relleno del botón primario.
+
+### Secondary
+- **Ámbar del byte cambiado** (`oklch(84% 0.15 78)`): solo el valor que acaba de cambiar (puntaje que se movió, premio recién revelado, dígito del contador que acaba de caer) y el aviso de datos de ejemplo. Nunca decora.
+
+### Tertiary
+- **Terracota de la mascota** (`oklch(70% 0.13 45)`): el sprite de la mascota de Claude y el bando B de los duelos de desempate. No se usa en texto, bordes, filas ni estados.
+- **Rojo y verde de Navidad** (`oklch(62% 0.19 27)` y `oklch(68% 0.15 150)`): solo decoración navideña dibujada en pixeles (luces de la guirnalda, regalos, confeti, gorro, abetos y bufandas de los duelos). Nunca en texto, filas, bordes ni estados, y nunca para decir "ok" o "error".
+
+### Neutral
+- **Negro cacao** (`oklch(14.5% 0.012 55)`): el fondo de todas las superficies.
+- **Cacao elevado** (`oklch(19.5% 0.018 52)` y `oklch(25% 0.022 50)`): campos, fondos de grupo y hover en `/control`. En `/pantalla` casi no aparecen.
+- **Línea** (`oklch(34% 0.016 55)`) y **línea fuerte** (`oklch(52% 0.016 55)`): separadores de 1px y bordes de controles.
+- **Tinta 2** (`oklch(86% 0.008 75)`) y **tinta 3** (`oklch(72% 0.01 70)`): texto secundario y direcciones. Tinta 3 es el piso, no baja de ahí.
+- **Verde de estado** (`oklch(82% 0.16 155)`) y **rojo de error** (`oklch(76% 0.16 25)`): solo conexión, errores y el `[ ok ]` de la consola de transición.
+
+### Named Rules
+**The Changed Byte Rule.** El ámbar significa "esto cambió". Si un elemento ámbar no cambió, está mal usado. La única extensión es la señal de un duelo (`¡FUEGO!`, el destello del disparo): es el instante en que el estado cambia.
+
+**The Inverted Cursor Rule.** Una sola cosa por lista está invertida: la fila actual. Si hay dos filas blancas, ninguna indica nada.
+
+**The Status Only Rule.** Verde y rojo no aparecen fuera de estado de conexión, errores y el `[ ok ]` de la consola de transición.
+
+**The Mascot Only Rule.** La terracota existe para sprites: la mascota de Claude y el bando B de un duelo. Si aparece en un botón, un borde o un texto, está mal usada.
+
+**The Decoration Only Rule.** El rojo y el verde de Navidad son decoración y se apagan con un interruptor (`Ambiente > Navidad`). Si llevan información, están mal usados.
+
+## Typography
+
+**Fonts:** Press Start 2P (la voz de juego) y VT323 (la voz de consola), ambas autoalojadas en `/fonts` con subconjuntos latin y latin-ext, y `ui-monospace, Menlo, Consolas, monospace` de respaldo. Las dos solo tienen peso 400, así que `font-synthesis: none` evita negritas falsas y la jerarquía sale del tamaño, del color y de la inversión.
+
+Son monoespaciadas porque el mundo es un volcado: las columnas alinean solas, los contadores no bailan y el estilo dice programación y juego retro a la vez. Press Start 2P es nítida solo en múltiplos de 8px, por eso sus tamaños en `/pantalla` suben de 0.8u en 0.8u (8px a 1080p) y en `/control` usan `0.8rem` y `1.2rem` sobre una raíz de 20px.
+
+### Hierarchy
+- **Display** (Press Start 2P, 36u, interlineado 0.92): las cifras del contador. Un solo uso por pantalla, con la unidad (`d`, `h`, `m`, `s`) en VT323 abajo a la derecha de cada celda.
+- **Title** (Press Start 2P, 4.8u): título de la escena.
+- **Game small** (Press Start 2P, 2.4u): la marca `chocoweb` del marco superior, nombres de grupo en la ruleta, premios.
+- **Lead** (VT323, 5.6u): filas del itinerario, del leaderboard y de premios, líneas de apoyo.
+- **Body** (VT323, 4.4u): nombres en las ruletas de jugadores, textos de apoyo.
+- **Meta** (VT323, 3.2u): marco superior e inferior, direcciones, `rev`, etiquetas.
+- **Puntos y nombres de juego** (Press Start 2P, derivados de la altura de fila o de la longitud del nombre, nunca bajo 8px a 1080p): puntaje del leaderboard, nombre del juego en la ruleta.
+- **Control** (en rem, escala con el navegador y no con el escenario): body `1rem`, lead `1.1rem`, small `0.9rem` para ayudas y etiquetas; heading `0.8rem` y title `1.2rem` en Press Start 2P para encabezados, logo y reloj. No hay pasos intermedios.
+
+### Named Rules
+**The Two Voices Rule.** Press Start 2P es para lo que se juega y se mira de lejos; VT323 es para lo que se lee. No hay tercera fuente. Si algo necesita énfasis, sube de tamaño, cambia de voz o se invierte, no se pone en negrita.
+
+## Layout
+
+`/pantalla` es un escenario 16:9 fijo, `192u × 108u`, donde `--u: min(100vw / 192, 100vh / 108)`. En un proyector 1920×1080 una unidad vale 10px. Si la ventana no es 16:9, el escenario queda centrado con barras (letterbox) en lugar de reflujar. Tres filas: marco superior de 10u, escena, marco inferior de 6u; padding lateral de 7u.
+
+El marco superior es el prompt: `main` en tinta 2, una barra en tinta 3, `chocoweb` en Press Start 2P, y el nombre del evento tras un `#` en tinta 3. A la derecha va la hora. El marco inferior lleva el estado de conexión, el aviso de datos de ejemplo, el botón `sonido` y `rev`.
+
+Cada escena es una columna alineada a la izquierda con la dirección o el rango a la izquierda y el contenido a su derecha. El contador es la excepción: sin título, una cuadrícula de 2×2 que llena la escena. Los nombres en las ruletas usan container queries (`cqw`) para ajustarse al ancho de su celda.
+
+`/control` es una aplicación de dos columnas: a la izquierda el "control remoto" (vista previa en iframe de `/pantalla?preview=1`, lista de escenas con teclas 1 a 5 y el interruptor de música de la sala, pegajosa en escritorio), a la derecha pestañas con los paneles. Bajo `62rem` pasa a una sola columna y las escenas se vuelven fichas compactas. Bajo `30rem` el logo y los encabezados bajan a `0.8rem`. Sin desbordamiento horizontal a 390px.
+
+## Elevation & Depth
+
+No hay sombras en ninguna superficie. La profundidad es de dos tonos de cacao (`raise`, `raise-2`) y de la línea de 1px. Lo que está "arriba" lo está porque se invirtió, no porque proyecte sombra.
+
+### Named Rules
+**The No Shadow Rule.** Ningún `box-shadow`, ningún `backdrop-filter`. Si algo necesita destacarse, se invierte o se subraya con una línea.
+
+## Shapes
+
+Esquinas rectas (radio 0) en todo: botones, campos, filas, celdas de la ruleta, avisos. Bordes de 1px en `line` o `line-strong`. La barra de un premio sin revelar es un rectángulo, no un glifo. Las partículas del contador son cuadrados de 2.4u.
+
+## Components
+
+### Buttons
+Contornos de 1px en `line-strong`, fondo transparente, 2.5rem de alto, padding `0.45rem 1rem`, sin radio. Hover sube a `raise-2` y el borde a `ink-2`. El **primario** invierte: fondo blanco, texto cacao; hover baja a `ink-2`. El **destructivo** usa `bad` en texto y borde y pide un segundo clic para confirmar. Deshabilitado: opacidad 0.45.
+
+### Rows (itinerario, leaderboard, premios, listas de /control)
+Tres columnas: dirección en tinta 3, contenido, etiqueta o puntaje a la derecha. Separadas por línea de 1px. La fila actual o seleccionada se invierte (`cursor` / `on-cursor`). Las filas pasadas bajan a tinta 3. Cuando cambia un valor, esa celda pasa a ámbar un momento.
+
+### Contador
+Cuatro celdas (`d`, `h`, `m`, `s`) con borde de 1px, cifras en Press Start 2P a 36u y la unidad en VT323 abajo a la derecha. Cuando cambia un segundo, solo las cifras que cambiaron caen un cuarto de su altura en cuatro pasos (`steps(4)`) y pasan de ámbar a blanco. Minutos, horas y días tienen un efecto propio y más fuerte, con tres niveles:
+- **Minuto:** la celda se invierte dos veces, las cifras se mezclan 420ms y se fijan de izquierda a derecha, y 14 cuadrados caen.
+- **Hora:** tres inversiones, 650ms de mezcla, 24 cuadrados y una barra ámbar que cruza la celda.
+- **Día:** cuatro inversiones, 900ms de mezcla, 40 cuadrados, dos barras y un temblor de la cuadrícula.
+
+Con movimiento reducido todo esto se reemplaza por un cambio de color suave.
+
+### Reel (ruleta)
+Signature component. Una ventana de tres filas con una tira de nombres que solo baja, de arriba hacia abajo, y frena con `cubic-bezier(0.14, 0.82, 0.2, 1)`. La celda que cae en el medio se invierte a blanco y deja una dirección hexadecimal en la esquina (`0x0004`). La ruleta del juego va primero y las de los jugadores después, escalonadas; las de jugadores se reparten en grupos de equipo con letra y número (`A1`, `B3`).
+
+### Transición entre escenas
+Siete efectos de pixel y consola, elegidos al azar sin repetir el anterior: `polvo` (disolución), `escalera` (bloques en diagonal), `lluvia` (columnas que caen), `volcado` (filas de hexadecimal), `barras` (glitch), `consola` (se escribe `$ git checkout <escena>`) y `tubo` (se apaga como un monitor CRT). Cada uno cubre la pantalla en unos 380ms, cambia la escena y la revela en unos 420ms, sobre un lienzo de 128×72 píxeles ampliado sin suavizado y con la paleta del sistema. No se usa con movimiento reducido. En `?fx=<id>` se fuerza uno para pruebas.
+
+### Inputs
+Fondo `raise`, borde de 1px en `line-strong`, sin radio, `1rem`. Etiqueta arriba en tinta 2. Los paneles con formulario marcan cambios sin guardar. Enfoque: contorno blanco visible de 2px.
+
+### Navigation
+Pestañas de texto en `/control`, la activa subrayada con una línea blanca de 2px y un cuadro verde si es la escena en pantalla. Sin iconos: el texto es la etiqueta.
+
+### Botones de sonido
+Dos textos subrayados en el marco inferior de `/pantalla`, uno para la música y otro para los efectos: `música: off` y `efectos: off` por defecto, `on` en blanco, `toca aquí` en ámbar cuando la preferencia está guardada pero el navegador aún pide un gesto, y `en silencio` cuando `/control` silenció ese canal. Responden a las teclas `M` y `E`. Ocultos en la vista previa de `/control`.
+
+### Mascota
+Un sprite de 16×8 píxeles (cuerpo rectangular, brazos cortos, ojos de ranura, cuatro patas) en terracota, de 11.2u de ancho. Camina de un lado al otro del pie de `/pantalla`, con un salto o un parpadeo al azar, cada 70 a 150 segundos (22 a 45 en la cuenta final, donde además corre casi al doble de velocidad). A veces lleva un gorro de Navidad. Vive en un carril transparente sobre el pie que recorta lo que se sale, no recibe clics y está oculta a los lectores de pantalla (`aria-hidden`). No cruza durante una transición ni mientras giran las ruletas. No aparece con movimiento reducido ni en la vista previa de `/control`. Con `?mascot=now` cruza a los 1 o 2 segundos, para ensayar.
+
+La segunda mascota es Codex: una nube pixel blanca con `>_` en la cara, dibujada en el mismo estilo y del mismo tamaño. Aparece solo en la pelea.
+
+### Navidad
+Nieve en un lienzo de 384×216 píxeles ampliado sin suavizar, detrás del contenido para que nunca tape un texto, una guirnalda de cuatro arcos con luces cuadradas rojas, verdes y blancas que se prenden por turnos en los 3u de arriba, un gorro en la mascota y regalos pixel que caen al pie. Todo con `aria-hidden` y sin recibir clics. Se apaga con `Ambiente > Navidad` en `/control` (o `?noel=0`; `?noel=1` la fuerza).
+
+### Sorpresas del contador
+Mientras la escena del contador está en pantalla pasa algo al azar cada 35 a 75 segundos, y nunca mientras cruza una mascota: una letra del título se suelta y se rompe (`letra`), un dígito explota en cuadrados y se rearma (`explota`), el contador se descompone en franjas (`glitch`), Codex le pega a Claude (`pelea`), cae un regalo (`regalo`) o nieva fuerte (`ventisca`). `Ambiente > Sorpresas` las apaga junto con las mascotas. `?gag=<id>` fuerza una.
+
+### Ruleta empatada
+Cuando el servidor decide un desempate, la ruleta de ese puesto gira como las demás pero se detiene a media fila, entre dos nombres, con un `vs` en la ventana y una etiqueta `empate` junto al puesto. Cuando termina el duelo la ruleta gira otra vez, hacia abajo, y se detiene en el ganador; la etiqueta pasa a `venció a <nombre>`. El perdedor no entra a la partida. La etiqueta del puesto (`B2`, `empate`, `venció a <nombre>`) es siempre una sola línea de alto fijo; si el texto no cabe en una columna angosta pasa a `vs <nombre>` y, si aún no cabe, se corta con puntos suspensivos, para que nunca empuje ni desalinee las ruletas de al lado.
+
+### Duelo de desempate
+Ocurre con baja probabilidad (10 %) y solo cuando hay más presentes que puestos, y empieza cuando todas las ruletas se han detenido. Una cortina de nueve barras horizontales cubre la escena a pantalla completa, y sobre el fondo cacao se juega un duelo pixel de unos 12 a 13 segundos con seis variantes al azar: `vaqueros` (desenfundar y disparar), `samurai` (cruzar y cortar), `tanques` (artillería de lado), `magos` (rayos que chocan), `nieve` (bolas de nieve entre fuertes) y `sumo` (empujar fuera del ring). Reglas del duelo:
+- Dos bandos: A en blanco, B en terracota. Los luchadores miran al centro; el B es el espejo del A.
+- Sobre la cabeza de cada luchador (o sobre la torreta, en los tanques) va la inicial del nombre en Press Start 2P; si las dos iniciales coinciden, se añade la inicial del apellido. Los nombres completos van en dos placas abajo y un `VS` abre el duelo.
+- Los sprites se dibujan con rejillas de caracteres (`duel-art.js`) a 1.6u por píxel, el mismo recurso de la mascota; los detalles que se pierden contra el cuerpo usan el color del fondo.
+- La señal es ámbar y única (`¡FUEGO!`, destello, flash del gong). El ganador no depende de la animación: lo fijó el servidor y la secuencia solo lo cuenta.
+- Arranque dramático (los primeros 3.4 s, igual en los seis): la pantalla queda vacía y cae el cartel `EMPATE` en Press Start 2P a 16u, con el nombre del duelo escribiéndose debajo (`duelo de vaqueros`) y el puesto (`puesto J3`) entre dos líneas de 1px; un golpe de sacudida y un destello. Después entran los dos luchadores con sus placas y, a los 2.4 s, el `VS` golpea.
+- Cara a cara: mientras se miran (hasta que empieza la pelea) la cámara se acerca en pasos (`scale` de 1.05 a 1.16 según el duelo) y un marco de 0.6u pulsa lub-dub con el mismo ritmo que el latido de la música (`DUELS[kind].beat`). Cuando empieza la pelea el marco se apaga y la cámara vuelve de golpe.
+- Impacto: el golpe que decide el duelo dispara un destello blanco que se queda congelado ~150 ms (se detienen todas las animaciones a la vez: es el cuadro de impacto), una sacudida fuerte y una palabra grande en la mitad de arriba (`¡BANG!`, `¡CORTE!`, `¡DIRECTO!`, `¡BOOM!`, `¡PLAF!`, `¡FUERA!`) que cede el sitio al cartel del ganador.
+- Cierre: banner `gana <nombre>`, confeti de cuadrados y la cortina se abre.
+- No se juega con movimiento reducido ni en la vista previa de `/control`; una pantalla que entra a mitad del duelo no lo ve y resuelve la ruleta a la hora compartida. `?duel=<tipo>&win=a|b&a=<Nombre>&b=<Nombre>` ensaya uno.
+
+### Notice
+Línea ámbar de 1px bajo la barra y texto ámbar sobre cacao, con un botón de contorno ámbar. Solo para datos de ejemplo; el mismo estado aparece como `datos de ejemplo` en el marco inferior de `/pantalla`.
+
+## Motion and Sound
+
+**The Steps Rule.** El movimiento de interfaz se corta en pasos (`steps()`), como un sprite, no se suaviza con curvas. La excepción es la ruleta, que frena con curva porque es un objeto físico que cae.
+
+**The Top-Down Rule.** Nada en las ruletas sube. Las cifras del contador también caen, nunca suben.
+
+**The Silent By Default Rule.** El sonido empieza apagado en cada pantalla porque el navegador pide un gesto y porque una sala no debe sonar sin que alguien lo quiera.
+
+**The Two Channels Rule.** Música y efectos se encienden por separado: puede sonar uno, los dos o ninguno. Cada pantalla los activa con sus botones y recuerda la elección; `/control` solo permite o silencia cada canal para toda la sala. El tictac de los segundos es un efecto, así que no suena si los efectos están apagados.
+
+**The Party Rule.** En la escena Sorteo la música pasa a ser de fiesta: 132 BPM en do mayor (C Am F G, C Em F G, ocho compases), bajo rebotado, acordes en el contrapulso, melodía de pulso con doble desafinado, bombo y caja, y un arpegio de semicorcheas en la segunda mitad de cada compás. Es la música de un juego de mesa en consola, no de casino: sin campanas, sin monedas. Al entrar suena una entradilla corta y al salir vuelve la calma.
+
+**The Reel Click Rule.** Cada fila que pasa por la ventana de una ruleta suena como un clic corto de tragamonedas (efecto, no música): empieza rápido, frena con la ruleta y sube de tono al final. Varias ruletas a la vez se espacian a un clic cada 50 ms como máximo para que no ametrallen. Vale para la ruleta del juego, las de jugadores y el segundo giro tras un duelo; no suena con movimiento reducido porque no hay giro.
+
+**The Music Priority Rule.** Si coinciden, manda la cuenta final: tensa > fiesta > calma. Mientras giran las ruletas la música baja (la de fiesta a 0.8, las demás a 0.32). Durante un duelo manda la música del duelo (ver abajo) y la de la sala se calla; si ese canal está apagado en esa pantalla, la de la sala solo baja (fiesta a 0.38, las demás a 0.3) para que se oigan los efectos del duelo, que tienen su propio juego de sonidos (disparos, gong, cortes, motores, cañonazos, rayos, empujones) y una fanfarria al final.
+
+**The Duel Score Rule.** Cada duelo tiene su propia música dramática, compuesta contra los tiempos de su guion y programada entera cuando arranca el duelo (`duel-score.js`, datos puros como `score.js`). Todas siguen el mismo arco: barrido de cortina, un golpe grave cuando cae el cartel, el motivo del duelo entrando de a poco, el latido del cara a cara, un instante sin nada antes de la señal (vaqueros y samurái), el golpe de arranque, la pelea acelerándose, el estallido del impacto seguido de un silencio de ~0.3 s (el congelado), una frase que resuelve cuando aparece el ganador, y un fundido con la cortina de salida. Cada una usa su idioma: `vaqueros` guitarra con vibrato, silbido, campanadas y caja que se acelera en mi menor que resuelve en mi mayor; `samurai` escala japonesa (la, si, do, mi, fa) con koto, shakuhachi y redoble de taiko; `tanques` marcha militar en re menor con timbal en cada cañonazo y metales; `magos` la menor armónica con arpa que se duplica de velocidad, coro y un pulso por cada paso de la esfera; `nieve` cascabeles y un motivo de campanas en do menor que acaba en do mayor; `sumo` taikos que se aceleran con el forcejeo y gritos de combate. Sale por el canal de música: con ese canal apagado, el duelo solo tiene efectos.
+
+**The Final Stretch Rule.** Con 5 minutos o menos para empezar, la música pasa de la calma (76 BPM, Am F C G, bajo triangular, arpegio suave, eco) a la tensa: arranca en 128 BPM y acelera hasta 172, con bombo en cada pulso, bajo entrecortado, arpegio en semicorcheas, alarma de segunda menor y, en los últimos 15 segundos, un riser. Cada segundo que cambia suena un tic (alterna tic y toc; en los últimos 10 suena también a medio segundo; en 3, 2 y 1, pitido; en 0, un pitido agudo y una fanfarria). Al empezar vuelve la calma. Es WebAudio sin archivos; la partitura vive en `score.js` como datos y se prueba con `npm test`. La música baja mientras giran las ruletas; los efectos no.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** mantener cada luchador de un duelo a un tamaño que se lea a diez metros (24 píxeles de arte a 1.6u) y poner la inicial del nombre sobre su cabeza.
+- **Do** que el servidor decida el ganador y el duelo solo lo cuente: la animación no puede cambiar el resultado.
+- **Do** usar Press Start 2P para lo que se juega y VT323 para lo que se lee, y nada más, siempre en peso 400.
+- **Do** mantener los tamaños de Press Start 2P en múltiplos de 8px a 1080p (pasos de 0.8u).
+- **Do** invertir la fila actual con `cursor` y `on-cursor`, una por lista.
+- **Do** mostrar direcciones hexadecimales (`0x0004`) solo donde identifican un elemento real, y `rev` en el marco inferior.
+- **Do** mantener tinta 3 como el gris más claro bajo: `oklch(72% 0.01 70)` sobre `oklch(14.5% 0.012 55)` pasa 7:1.
+- **Do** dar una ruta de movimiento reducido a cada animación nueva.
+- **Do** mantener la mascota pequeña, en el pie y fuera de las transiciones y de las ruletas.
+- **Do** probar cualquier escena nueva a 1920×1080 y a 1280×1024 antes de dársela al operador.
+
+### Don't:
+- **Don't** usar rojo o verde de Navidad para estado, datos o texto.
+- **Don't** mostrar un duelo si hay sorteo en curso: se espera a que todas las ruletas se hayan detenido.
+- **Don't** reproducir el duelo con movimiento reducido ni en la vista previa de `/control`.
+- **Don't** poner campanas, monedas ni destellos de casino en la música de fiesta.
+- **Don't** dejar sonar la música de fiesta debajo de la de un duelo, ni arrancar una nota nueva justo antes de la señal de un duelo de cara a cara: el silencio es parte de la tensión.
+- **Don't** usar sombras, degradados, texto con degradado, vidrio ni radios mayores que 0.
+- **Don't** pintar en ámbar nada que no haya cambiado.
+- **Don't** usar verde fósforo, lluvia de caracteres de matriz ni neón. Las transiciones pueden verse a hacker, pero con la paleta de cacao, blanco y ámbar.
+- **Don't** poner luces, marcos dorados ni destellos en la ruleta: se mueve de arriba hacia abajo y frena.
+- **Don't** usar glifos o iconos Unicode como decoración, ni etiquetas pequeñas sobre los títulos (kickers).
+- **Don't** poner negritas ni cursivas: las dos fuentes no las tienen y se verían falsas.
+- **Don't** mostrar la dirección en la ruleta de jugadores cuando hay más de una fila de equipos: no cabe a una distancia que se lea.
+- **Don't** repetir un jugador dentro de la misma partida; la regla vive en el servidor y la pantalla solo anima el resultado.
+- **Don't** encender sonido sin un gesto del usuario ni repetir la misma transición dos veces seguidas.
+- **Don't** hacer que un canal de sonido dependa del otro: el tictac es un efecto y la música es música.
+- **Don't** usar la terracota fuera de los sprites (mascota y bando B de un duelo).
