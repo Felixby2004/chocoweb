@@ -326,7 +326,14 @@ const prizeRow = (p = {}) => html`<div class="erow erow--prize" ${p.id ? `data-i
 
 function panelPremios() {
   return html`${head('Premios Sistemas', 'premios')}
-    <p class="help" style="margin:0;max-width:40rem">Los premios están por definir. Agrega categorías cuando las tengas. En pantalla cada ganador aparece tapado hasta que lo reveles. Para revelar, guarda primero.</p>
+    <p class="help" style="margin:0;max-width:40rem">Selecciona una carta para mostrar el enfrentamiento en pantalla. El formulario conserva la edición de categorías y ganadores, y el botón de revelar.</p>
+    <section class="section prize-menu" aria-labelledby="prize-categories-heading">
+      <h3 id="prize-categories-heading">Categorías</h3>
+      <ul class="prize-grid">${state.prizes.map((p) => html`<li><button class="prize-card" type="button" data-act="prize-select" data-id="${p.id}" aria-pressed="${state.selectedPrizeId === p.id ? 'true' : 'false'}" aria-label="Mostrar ${p.title} en pantalla">
+        <div class="prize-card__image" aria-hidden="true"></div>
+        <h4>${p.title}</h4>
+      </button></li>`)}</ul>
+    </section>
     <form data-form="prizes" class="section">
       <div class="elist" data-rows>${state.prizes.map(prizeRow)}</div>
       <div class="actions">
@@ -502,6 +509,7 @@ document.addEventListener('click', async (e) => {
     case 'reset-played': return void (await run('participants.resetPlayed', {}, 'Participantes marcados como no jugados.'));
     case 'reset-games': return void (await run('games.resetPlayed', {}, 'Juegos marcados como no jugados.'));
     case 'person-remove': return void (await run('participants.remove', { id }, 'Participante quitado.'));
+    case 'prize-select': return void (await run('prizes.select', { id }, 'Enfrentamiento de premios en pantalla.'));
     case 'prize-reveal': return void (await run('prizes.reveal', { id, revealed: b.dataset.revealed === '1' }, b.dataset.revealed === '1' ? 'Premio revelado en pantalla.' : 'Premio oculto.'));
     case 'row-remove': b.closest('.erow').remove(); ui.dirty = true; return;
     case 'it-add': return addRow('itinerary', itRow());

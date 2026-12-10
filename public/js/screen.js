@@ -9,6 +9,7 @@ import { createDirector } from './events.js';
 import { createDuels } from './duels.js';
 import { TENSE_FROM } from './score.js';
 import sound from './sound.js';
+import { prizeDisplay } from './prize-display.js';
 
 const params = new URLSearchParams(location.search);
 const preview = params.get('preview') === '1';
@@ -453,14 +454,36 @@ function leaderboard(root) {
 
 // ---------- premios ----------
 
+function prizeContender(contestant) {
+  const winner = contestant.role === 'winner';
+  const right = contestant.position === 'right' ? 'prize-contender--right' : '';
+  return html`<figure class="prize-contender ${winner ? 'prize-contender--winner' : 'prize-contender--runner-up'} ${right} ${contestant.highlighted ? 'is-revealed' : ''}">
+    <div class="prize-contender__image" aria-hidden="true"></div>
+    <figcaption class="prize-contender__name">${contestant.name}</figcaption>
+  </figure>`;
+}
+
 function premios(root) {
-  root.innerHTML = '<section class="sc sc-premios"><h1 class="title">Premios Sistemas</h1><ol class="dump"></ol></section>';
-  const list = $('.dump', root);
   const seen = new Map();
   return {
     update(st) {
+      const selected = st.prizes.find((prize) => prize.id === st.selectedPrizeId);
+      if (selected) {
+        const display = prizeDisplay(selected, st.selectedPrizeWinnerSide);
+        const solo = display.contestants[0].position === 'center';
+        mount(root, html`<section class="sc sc-premios sc-premios--matchup ${selected.revealed ? 'sc-premios--revealed' : ''}">
+          <h1 class="title">${display.title}</h1>
+          <div class="prize-matchup ${solo ? 'prize-matchup--solo' : ''}">
+            ${prizeContender(display.contestants[0])}
+            ${display.showVersus ? html`<span class="prize-vs">VS</span>` : ''}
+            ${display.contestants[1] ? prizeContender(display.contestants[1]) : ''}
+          </div>
+        </section>`);
+        return;
+      }
+
       if (!st.prizes.length) {
-        mount(list, html`<li class="pending"><b>Por definir</b><span>Los premios se anuncian más adelante.</span></li>`);
+        mount(root, html`<section class="sc sc-premios"><h1 class="title">Premios Sistemas</h1><ol class="dump"><li class="pending"><b>Por definir</b><span>Los premios se anuncian más adelante.</span></li></ol></section>`);
         return;
       }
       const rows = st.prizes.map((p, i) => {
@@ -468,7 +491,7 @@ function premios(root) {
         seen.set(p.id, p.revealed);
         return html`<li class="row ${p.revealed ? '' : 'is-hidden'} ${fresh ? 'is-changed' : ''}"><span class="addr">${hex(i + 1, 2)}</span><span class="what"><b>${p.title}</b></span><span class="winner">${p.revealed ? p.winner : html`<span class="sr-only">sin revelar</span>`}</span></li>`;
       });
-      mount(list, html`${rows}`);
+      mount(root, html`<section class="sc sc-premios"><h1 class="title">Premios Sistemas</h1><ol class="dump">${rows}</ol></section>`);
     },
   };
 }

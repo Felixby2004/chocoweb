@@ -208,6 +208,12 @@ Contornos de 1px en `line-strong`, fondo transparente, 2.5rem de alto, padding `
 ### Rows (itinerario, leaderboard, premios, listas de /control)
 Tres columnas: dirección en tinta 3, contenido, etiqueta o puntaje a la derecha. Separadas por línea de 1px. La fila actual o seleccionada se invierte (`cursor` / `on-cursor`). Las filas pasadas bajan a tinta 3. Cuando cambia un valor, esa celda pasa a ámbar un momento.
 
+### Cartas de Premios Sistemas
+En `/control`, cada categoría se muestra en una carta seleccionable: espacio de imagen vacío sobre el nombre. Usa fondo cacao elevado, una línea de 1px y VT323; al seleccionarla, la carta activa se invierte como el cursor. El formulario existente conserva la edición de categoría, ganador y revelar.
+
+### Enfrentamiento de Premios Sistemas
+En `/pantalla`, antes de revelar, el título de la categoría va arriba y dos recuadros de esquinas rectas muestran el espacio vacío para imagen y el nombre, separados por `VS`. Al seleccionar una categoría, el servidor sortea si el ganador definitivo aparece a la izquierda o a la derecha y conserva ese lado hasta seleccionar otra; el segundo puesto ocupa el otro recuadro. Al revelar desaparecen el segundo puesto y el `VS`; el recuadro del ganador se centra horizontal y verticalmente en la escena, con el título centrado encima y el nombre en ámbar. El efecto de fuegos se conserva. La frase icónica solo muestra al ganador, centrado.
+
 ### Contador
 Cuatro celdas (`d`, `h`, `m`, `s`) con borde de 1px, cifras en Press Start 2P a 36u y la unidad en VT323 abajo a la derecha. Cuando cambia un segundo, solo las cifras que cambiaron caen un cuarto de su altura en cuatro pasos (`steps(4)`) y pasan de ámbar a blanco. Minutos, horas y días tienen un efecto propio y más fuerte, con tres niveles:
 - **Minuto:** la celda se invierte dos veces, las cifras se mezclan 420ms y se fijan de izquierda a derecha, y 14 cuadrados caen.

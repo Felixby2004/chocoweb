@@ -118,7 +118,7 @@ Cosas que muerden:
 
 ## Abierto (no inventes)
 
-- **Premios Sistemas:** el contenido y la mecánica los define el usuario más adelante. La escena existe con un estado vacío honesto.
+- **Premios Sistemas:** las 37 categorías y sus resultados iniciales se cargan desde el Excel. Elegir una categoría sortea en el servidor si el ganador definitivo va a la izquierda o a la derecha, y conserva ese lado hasta elegir otra; antes de revelar se muestran ambos puestos y el `VS`, y al revelar desaparecen el segundo puesto y el `VS`, centrando el recuadro del ganador y el título arriba; el nombre conserva el ámbar. No hay mecánica de apuestas ni de entrega adicional.
 - **Datos reales:** fecha de inicio, itinerario, participantes y catálogo de juegos los carga el operador desde `/control`. Los de ejemplo se marcan como tales.
 - **Quien ya jugó, ¿puede salir en otros juegos?** Por defecto sí; hay una opción para excluirlo.
 - **«El combate de pureya»:** el usuario pidió un desempate "tipo el combate de pureya entre números". No se conoce la referencia; se interpretó como un duelo pixel entre los dos candidatos. Si era otra cosa, hay que preguntar.

@@ -8,6 +8,48 @@ export class CmdError extends Error {}
 
 const LIMITS = { participants: 500, itinerary: 60, games: 50, prizes: 40, log: 200 };
 
+const INITIAL_PRIZES = [
+  { title: 'AL PAVO/A DEL AÑO', winner: 'Quezada Rodríguez, Roberto Enrique', runnerUp: 'Villa Valdiviezo, Favian Enrique' },
+  { title: 'AL ROSCÓN QUE SIEMPRE BORRA LOS MENSAJES', winner: 'Sanchez Vasquez, Anthony Rafael', runnerUp: 'Chavez Vidal, Felix Andree' },
+  { title: 'AL PATA QUE SOLO REENVÍA MENSAJES', winner: 'Velasquez García, Ricardo Bernardo', runnerUp: 'Chavez Vidal, Felix Andree' },
+  { title: 'A LOS QUE SOLO HACEN GOGO A SUS INGES', winner: 'Robles Romero, Ronaldo Carlos', runnerUp: 'Herrera Rodríguez, Anghela Tatiana' },
+  { title: 'AL QUE TUVO DENGUE', winner: 'Paz Romero, Alvaro Joseph', runnerUp: 'Villanueva Rosales, Estefany Lucía' },
+  { title: 'AL MACHISTA DEL AÑO', winner: 'Aranda Siccha, José Fernando', runnerUp: 'Lucano Nieves, David Adrian' },
+  { title: 'LA QUE MÁS ARRASA CON LOS DE SISTEMAS', winner: 'Herrera Rodríguez, Anghela Tatiana', runnerUp: 'Rojas Villegas, Geraldine Daniela' },
+  { title: 'AL MÁS SOBÓN/A', winner: 'Robles Romero, Ronaldo Carlos', runnerUp: 'Polonio Ramos, Franco Imanol' },
+  { title: 'AL MÁS CHALÓN', winner: 'Hermenegildo Pacheco, Marck Alessandro', runnerUp: 'Castro Reyes, Arturo Joel' },
+  { title: 'AL MÁS IMBÉCIL', winner: 'Polonio Ramos, Franco Imanol', runnerUp: 'Robles Romero, Ronaldo Carlos' },
+  { title: 'AL MÁS ODIADO/A', winner: 'Robles Romero, Ronaldo Carlos', runnerUp: 'Polonio Ramos, Franco Imanol' },
+  { title: 'AL MÁS DORMILÓN/A', winner: 'Bustos Vega, Ronaldo', runnerUp: 'Lopez Malca, Stiven Adrian' },
+  { title: 'AL MÁS TARDÓN/A', winner: 'Lopez Malca, Stiven Adrian', runnerUp: 'Herrera Rodríguez, Anghela Tatiana' },
+  { title: 'AL FRIASO/A DEL AÑO', winner: 'Aranda Siccha, José Fernando', runnerUp: 'Robles Romero, Ronaldo Carlos' },
+  { title: 'LA MÁS PODEROSA', winner: 'Rivas Calderón, Zaleth Valentina', runnerUp: 'Villanueva Rosales, Estefany Lucía' },
+  { title: 'EL MÁS ROSCA DEL AÑO', winner: 'Aranda Siccha, José Fernando', runnerUp: 'Polonio Ramos, Franco Imanol' },
+  { title: 'AL QUE LO DA TODO', winner: 'Gonzales Esquivel, Jeanfranco Jefferson', runnerUp: 'Chavez Vidal, Felix Andree' },
+  { title: 'AL CACHUDO/A DEL AÑO', winner: 'Cuba Moya, Diego Joel', runnerUp: 'Arteaga Nevado, Manuel' },
+  { title: 'AL INFIEL DEL AÑO', winner: 'Polonio Ramos, Franco Imanol', runnerUp: 'Villa Valdiviezo, Favian Enrique' },
+  { title: 'AL BORRACHO DEL AÑO', winner: 'Sanchez Enriquez, Cristhian Alexis', runnerUp: 'Herrera Rodríguez, Anghela Tatiana' },
+  { title: 'A LOS AMIGOS CON DERECHO', winner: 'Imanol y Robles', runnerUp: 'Diego y Estefany' },
+  { title: 'AL QUE MÁS FARMEA AURA', winner: 'Hermenegildo Pacheco, Marck Alessandro', runnerUp: 'Cuba Moya, Diego Joel' },
+  { title: 'AL PROFE MÁS KGON DEL AÑO', winner: 'MENDOZA DE LOS SANTOS, ALBERTO CARLOS', runnerUp: 'MENDOZA RIVERA, RICARDO DARIO' },
+  { title: 'AL MEJOR DELEGADO', winner: 'Sanchez Enriquez, Cristhian Alexis', runnerUp: 'Herrera Rodríguez, Anghela Tatiana' },
+  { title: 'AL STICKER DEL AÑO', winner: '20 + 20 + 20 + 7 = 67', runnerUp: 'Imasex' },
+  { title: 'AL PROFE DEL AÑO', winner: 'ARELLANO SALAZAR, CÉSAR', runnerUp: 'MENDOZA DE LOS SANTOS, ALBERTO CARLOS' },
+  { title: 'AL APODO DEL AÑO', winner: 'Imongol → Imanol', runnerUp: 'Chiste → Roberto' },
+  { title: 'AL PELOTERO/A DEL AÑO', winner: 'Sanchez Enriquez, Cristhian Alexis', runnerUp: 'Velasquez Diaz, Takeshy Jesus' },
+  { title: 'A LOS BESTIES DEL AÑO', winner: 'Imanol y Robles', runnerUp: 'Diego y Anghela' },
+  { title: 'A LA PAREJA DEL AÑO', winner: 'Igor y Meet', runnerUp: 'Harry y Tania' },
+  { title: 'A LA FRASE ICÓNICA DEL AÑO', winner: '«Quiero mi meet» (frase ganadora)', runnerUp: '' },
+  { title: 'AL INGENIERO EN GPT', winner: 'Moreno Aguilar, D\'Alessandro Zahit', runnerUp: 'Novoa Arce, Bilton Junior' },
+  { title: 'AL QUE MÁS PIDIÓ MEET', winner: 'Paredes Ilquimiche, Joseph Igor', runnerUp: 'Chavez Vidal, Felix Andree' },
+  { title: 'AL MÁS MIGAJERO/A', winner: 'Herrera Rodríguez, Anghela Tatiana', runnerUp: 'Arteaga Nevado, Manuel' },
+  { title: 'MISS SISTEMAS 2026', winner: 'Tello Fuentes, Melanie Celeste', runnerUp: 'Rivas Calderón, Zaleth Valentina' },
+  { title: 'MISTER SISTEMAS 2026', winner: 'Villa Valdiviezo, Favian Enrique', runnerUp: 'Quezada Rodríguez, Roberto Enrique' },
+  { title: 'AL ALUMNO DEL AÑO', winner: 'Gonzales Esquivel, Jeanfranco Jefferson', runnerUp: 'Lucano Nieves, David Adrian' },
+];
+
+const initialPrizes = () => INITIAL_PRIZES.map((prize, i) => ({ id: i + 1000, ...prize, revealed: false }));
+
 const str = (v, max, fallback = '') => {
   if (typeof v !== 'string') return fallback;
   return v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
@@ -31,9 +73,9 @@ function seedState(now = Date.now()) {
   ];
   const participants = names.map((name, i) => ({ id: i + 1, name, present: true, points: 0, played: false }));
   return {
-    v: 1,
+    v: 4,
     rev: 0,
-    nextId: 1000,
+    nextId: 1000 + INITIAL_PRIZES.length,
     meta: { sample: true },
     event: { name: 'Chocolatada de Sistemas', startsAt, tz: 'America/Lima' },
     scene: 'contador',
@@ -60,7 +102,9 @@ function seedState(now = Date.now()) {
     settings: { avoidRepeatGames: true, avoidRepeatPlayers: false, music: true, sfx: true, noel: true, surprises: true, duels: true },
     draw: null,
     leaderboard: { top: 10 },
-    prizes: [],
+    prizes: initialPrizes(),
+    selectedPrizeId: null,
+    selectedPrizeWinnerSide: null,
     log: [],
   };
 }
@@ -88,12 +132,52 @@ export class Store extends EventEmitter {
 
   #normalize() {
     const s = this.state;
+    let migratedPrizeSide = false;
+    if (s.v === 1) {
+      if (s.meta?.sample && (!Array.isArray(s.prizes) || s.prizes.length === 0)) {
+        s.prizes = initialPrizes();
+      }
+      s.v = 2;
+    }
+    if (s.v === 2) {
+      const defaults = new Map(INITIAL_PRIZES.map((prize) => [prize.title, prize]));
+      let nextId = Number.isInteger(s.nextId) ? s.nextId : 1000;
+      s.prizes = (Array.isArray(s.prizes) ? s.prizes : []).map((prize) => {
+        const initial = defaults.get(prize.title);
+        const id = Number.isInteger(prize.id) ? prize.id : nextId++;
+        return {
+          ...prize,
+          id,
+          winner: prize.winner || (s.meta?.sample ? initial?.winner : '') || '',
+          runnerUp: prize.runnerUp ?? initial?.runnerUp ?? '',
+          revealed: prize.revealed === true,
+        };
+      });
+      nextId = Math.max(nextId, ...s.prizes.map((prize) => prize.id + 1), 1000);
+      s.nextId = nextId;
+      s.selectedPrizeId ??= null;
+      s.v = 3;
+    }
+    if (s.v === 3) {
+      s.selectedPrizeWinnerSide = Array.isArray(s.prizes) && s.prizes.some((prize) => prize.id === s.selectedPrizeId)
+        ? (this.rng(2) === 0 ? 'left' : 'right')
+        : null;
+      s.v = 4;
+      migratedPrizeSide = true;
+    }
     s.rev ||= 0;
     s.log ||= [];
     s.prizes ||= [];
+    if (!s.prizes.some((prize) => prize.id === s.selectedPrizeId)) {
+      s.selectedPrizeId = null;
+      s.selectedPrizeWinnerSide = null;
+    } else if (!['left', 'right'].includes(s.selectedPrizeWinnerSide)) {
+      s.selectedPrizeWinnerSide = this.rng(2) === 0 ? 'left' : 'right';
+    }
     s.settings = { avoidRepeatGames: true, avoidRepeatPlayers: false, music: true, sfx: true, noel: true, surprises: true, ...s.settings };
     s.leaderboard ||= { top: 10 };
     if (!SCENES.includes(s.scene)) s.scene = 'contador';
+    if (migratedPrizeSide) this.flush();
   }
 
   flush() {
@@ -443,9 +527,24 @@ const COMMANDS = {
         id: Number.isInteger(it.id) ? it.id : this.state.nextId++,
         title: str(it.title, 60),
         winner: str(it.winner, 60),
+        runnerUp: old.get(it.id)?.runnerUp ?? '',
         revealed: old.get(it.id)?.revealed ?? false,
       }))
       .filter((it) => it.title);
+    if (!this.state.prizes.some((prize) => prize.id === this.state.selectedPrizeId)) {
+      this.state.selectedPrizeId = null;
+      this.state.selectedPrizeWinnerSide = null;
+    }
+  },
+
+  'prizes.select'({ id }) {
+    const prize = this.state.prizes.find((item) => item.id === id);
+    if (!prize) throw new CmdError('Premio no encontrado.');
+    if (this.state.selectedPrizeId !== prize.id) {
+      this.state.selectedPrizeWinnerSide = this.rng(2) === 0 ? 'left' : 'right';
+    }
+    this.state.selectedPrizeId = prize.id;
+    this.state.scene = 'premios';
   },
 
   'prizes.reveal'({ id, revealed }) {
