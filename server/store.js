@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { SCENES, MAX_SLOTS, DUEL_KINDS, FIGHT_STYLE_KEYS, DEFAULT_POINTS_BY_PLACE, RESULT_TIMING, activityFightStyle, slotsOf, normalizeActivityIcon } from '../public/js/shared.js';
+import { SCENES, MAX_SLOTS, DUEL_KINDS, FIGHT_STYLE_KEYS, DEFAULT_POINTS_BY_PLACE, RESULT_TIMING, PRIZE_TIMING, activityFightStyle, slotsOf, normalizeActivityIcon } from '../public/js/shared.js';
 import { THEMES, DEFAULT_FROM, DEFAULT_TO, toMinutes } from '../public/js/palette.js';
 import { DrawError, pickGame, pickDraw, DUEL_CHANCE, secureRng } from './draw.js';
 import { prizeDisplay } from '../public/js/prize-display.js';
@@ -122,11 +122,11 @@ export class Store extends EventEmitter {
     this.now = now;
     this.file = dir ? join(dir, 'state.json') : null;
     this.timer = null;
-    this.resultTimer = null;
+    this.presentationTimer = null;
     this.timers = timers;
     this.state = this.#load() ?? initialState ?? seedState();
     this.#normalize();
-    this.scheduleResult();
+    this.schedulePresentation();
   }
 
   #load() {
@@ -224,6 +224,7 @@ export class Store extends EventEmitter {
       it.activityPending = !it.activityId && bool(it.activityPending);
     }
     if (!SCENES.includes(s.scene)) s.scene = 'contador';
+    if (s.scene !== 'premios' || s.selectedPrizeId === null || !Number.isSafeInteger(s.prizeRevealAt)) delete s.prizeRevealAt;
     if (migratedPrizeSide) this.flush();
   }
 
@@ -238,24 +239,41 @@ export class Store extends EventEmitter {
   }
 
   #changed({ wager = false } = {}) {
+    if (this.state.scene !== 'premios') delete this.state.prizeRevealAt;
     this.state.rev += 1;
     if (!wager) this.state.controlRev += 1;
     this.emit('change');
-    this.scheduleResult();
+    this.schedulePresentation();
     if (!this.file) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.flush(), 250);
   }
 
-  scheduleResult() {
+  schedulePresentation() {
     if (!this.timers) return;
-    clearTimeout(this.resultTimer);
-    const { scene, draw } = this.state;
-    if (scene !== 'sorteo' || draw?.phase !== 'result' || !draw.result?.advanceAt) return;
-    this.resultTimer = setTimeout(() => {
-      if (!this.advanceDueResult()) this.scheduleResult();
-    }, Math.max(0, draw.result.advanceAt - this.now()));
-    this.resultTimer.unref();
+    clearTimeout(this.presentationTimer);
+    const { scene, draw, prizeRevealAt } = this.state;
+    const due = scene === 'premios' ? prizeRevealAt
+      : scene === 'sorteo' && draw?.phase === 'result' ? draw.result?.advanceAt : null;
+    if (!due) return;
+    this.presentationTimer = setTimeout(() => {
+      if (!this.advanceDuePresentation()) this.schedulePresentation();
+    }, Math.max(0, due - this.now()));
+    this.presentationTimer.unref();
+  }
+
+  advanceDuePresentation() {
+    const { scene, prizeRevealAt, selectedPrizeId } = this.state;
+    if (scene !== 'premios') return this.advanceDueResult();
+    if (!prizeRevealAt || prizeRevealAt > this.now()) return false;
+    const prize = this.state.prizes.find((item) => item.id === selectedPrizeId);
+    delete this.state.prizeRevealAt;
+    if (prize?.winner) {
+      prize.revealed = true;
+      prize.revealedAt = prizeRevealAt;
+    }
+    this.#changed();
+    return true;
   }
 
   advanceDueResult() {
@@ -274,19 +292,19 @@ export class Store extends EventEmitter {
 
   // Vista que se manda por el socket. La pantalla pública no recibe el historial de puntos.
   view({ control = false } = {}) {
-    const { log, nextId, markets, participants, selectedPrizeWinnerSide, controlRev, ...rest } = this.state;
+    const { log, nextId, markets, participants, selectedPrizeWinnerSide, prizeRevealAt, controlRev, ...rest } = this.state;
     const people = participants.map(({ email, googleSub, betDelta, ...person }) => ({
       ...person, points: totalPoints({ ...person, betDelta }), ...(control ? { email } : {}),
     }));
     const market = activeMarket(this.state);
-    if (control) return { ...rest, participants: people, controlRev, selectedPrizeWinnerSide, log: log.map(({ restoreMarket: saved, ...entry }) => entry), market: market ? marketSummary(market) : null };
+    if (control) return { ...rest, participants: people, controlRev, selectedPrizeWinnerSide, ...(prizeRevealAt ? { prizeRevealAt } : {}), log: log.map(({ restoreMarket: saved, ...entry }) => entry), market: market ? marketSummary(market) : null };
     const { draft, ...publicState } = rest;
     publicState.participants = people;
     publicState.prizes = rest.prizes.map((prize) => ({
       id: prize.id, title: prize.title, revealed: prize.revealed,
       ...(prize.revealed ? { winner: prize.winner } : {}),
       ...(prize.id === rest.selectedPrizeId ? {
-        display: prizeDisplay(prize, selectedPrizeWinnerSide),
+        display: prizeDisplay(prize, selectedPrizeWinnerSide, prizeRevealAt),
       } : {}),
     }));
     if (publicState.draw) {
@@ -1017,12 +1035,17 @@ const COMMANDS = {
         winnerImage: old.get(it.id)?.winnerImage ?? null,
         runnerUpImage: old.get(it.id)?.runnerUpImage ?? null,
         revealed: old.get(it.id)?.revealed ?? false,
+        revealedAt: old.get(it.id)?.revealedAt,
       }))
       .filter((it) => it.title);
     this.state.prizes = next;
-    if (!this.state.prizes.some((prize) => prize.id === this.state.selectedPrizeId)) {
+    const selected = next.find((prize) => prize.id === this.state.selectedPrizeId);
+    if (!selected) {
       this.state.selectedPrizeId = null;
       this.state.selectedPrizeWinnerSide = null;
+      delete this.state.prizeRevealAt;
+    } else if (!selected.winner) {
+      delete this.state.prizeRevealAt;
     }
   },
 
@@ -1031,6 +1054,7 @@ const COMMANDS = {
     if (!prize) throw new CmdError('Premio no encontrado.');
     if (this.state.selectedPrizeId !== prize.id) {
       this.state.selectedPrizeWinnerSide = this.rng(2) === 0 ? 'left' : 'right';
+      delete this.state.prizeRevealAt;
     }
     this.state.selectedPrizeId = prize.id;
     this.state.scene = 'premios';
@@ -1040,7 +1064,13 @@ const COMMANDS = {
     const p = this.state.prizes.find((item) => item.id === this.state.selectedPrizeId);
     if (!p || p.id !== id) throw new CmdError('Selecciona la categoría que quieres revelar.');
     if (revealed && !p.winner) throw new CmdError('Ese premio no tiene ganador escrito todavía.');
-    p.revealed = bool(revealed);
+    if (revealed === true) {
+      if (!p.revealed) this.state.prizeRevealAt ??= this.now() + PRIZE_TIMING.roll;
+    } else {
+      delete this.state.prizeRevealAt;
+      delete p.revealedAt;
+      p.revealed = false;
+    }
     this.state.scene = 'premios';
   },
 

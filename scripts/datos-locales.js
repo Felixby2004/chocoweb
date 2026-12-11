@@ -34,7 +34,7 @@ if (command === 'limpiar') {
     participants: [],
     itinerary: { current: -1, items: [] },
     games: original.games.map((game) => ({ ...game, played: false })),
-    prizes: original.prizes.map((prize) => ({ ...prize, revealed: false })),
+    prizes: original.prizes.map(({ revealedAt, ...prize }) => ({ ...prize, revealed: false })),
     selectedPrizeId: null,
     selectedPrizeWinnerSide: null,
     draft: null,
@@ -43,6 +43,7 @@ if (command === 'limpiar') {
     markets: [],
     leaderboard: { ...original.leaderboard, fromResult: false },
   };
+  delete next.prizeRevealAt;
   const saved = backup();
   swap(JSON.stringify(next));
   console.log('Respaldo guardado en ' + saved);

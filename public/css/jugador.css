@@ -76,12 +76,15 @@
 .player button:disabled { opacity: .6; cursor: default; }
 .player-button {
   display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: .65rem;
   place-items: center;
   min-height: 2.75rem;
   max-width: 100%;
   font: .625rem/1.6 var(--font-game);
   text-align: center;
 }
+.player-button__icon { inline-size: 1.25rem; block-size: 1.25rem; }
 .player-button[href]:hover { background: var(--ink-2); }
 .player-button[aria-disabled="true"] { opacity: .6; cursor: default; }
 .player [hidden] { display: none; }

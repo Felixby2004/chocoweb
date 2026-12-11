@@ -511,8 +511,10 @@ function prizeSelection() {
     ${key ? html`<img class="prize-photo__thumb" src="${prizeImageUrl(key)}" alt="">` : ''}
     <input type="file" accept="image/png,image/jpeg,image/webp" data-photo="${position}" data-id="${current.id}">
   </label>`;
+  const pending = Boolean(state.prizeRevealAt);
+  const action = pending ? 'Cancelar revelación' : current.revealed ? 'Ocultar en pantalla' : 'Revelar en pantalla';
   return html`<div class="toolbar"><strong>${current.title}</strong>
-    <button class="btn btn-primary" type="button" data-act="prize-reveal" data-id="${current.id}" data-revealed="${current.revealed ? 0 : 1}" ${!current.winner && !current.revealed ? 'disabled' : ''}>${current.revealed ? 'Ocultar en pantalla' : 'Revelar en pantalla'}</button>
+    <button class="btn btn-primary" type="button" data-act="prize-reveal" data-id="${current.id}" data-revealed="${pending || current.revealed ? 0 : 1}" ${!current.winner && !current.revealed && !pending ? 'disabled' : ''}>${action}</button>
   </div><div class="prize-photos">
     ${photo('winner', 'Foto del ganador', current.winnerImage)}
     ${photo('runnerUp', 'Foto del segundo puesto', current.runnerUpImage)}
@@ -557,7 +559,7 @@ async function uploadPrizePhoto(input) {
 
 function panelPremios() {
   return html`${head('Premios Sistemas', 'premios')}
-    <p class="help">Selecciona una categoría para mostrar una foto. Pulsa «Revelar en pantalla» para anunciar al ganador.</p>
+    <p class="help">Selecciona una categoría para proyectar las dos fotos. Pulsa «Revelar en pantalla» para iniciar el redoble.</p>
     <div id="prize-current">${prizeSelection()}</div>
     <section class="section prize-menu" aria-labelledby="prize-categories-heading">
       <h3 id="prize-categories-heading">Categorías</h3>
@@ -848,7 +850,7 @@ document.addEventListener('click', async (e) => {
     case 'reset-played': return void (await run('participants.resetPlayed', {}, 'Participantes marcados como no jugados.'));
     case 'reset-games': return void (await run('games.resetPlayed', {}, 'Juegos marcados como no jugados.'));
     case 'prize-select': return void (await run('prizes.select', { id }, 'Categoría en pantalla.'));
-    case 'prize-reveal': return void (await run('prizes.reveal', { id, revealed: b.dataset.revealed === '1' }, b.dataset.revealed === '1' ? 'Premio revelado en pantalla.' : 'Premio oculto.'));
+    case 'prize-reveal': return void (await run('prizes.reveal', { id, revealed: b.dataset.revealed === '1' }, b.dataset.revealed === '1' ? 'Redoble iniciado.' : 'Versus en pantalla.'));
     case 'row-remove': b.closest('.erow').remove(); ui.dirty = true; return;
     case 'it-add': return addRow('itinerary', itRow());
     case 'game-add': return addRow('games', gameRow());

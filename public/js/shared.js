@@ -31,6 +31,7 @@ export const MAX_SLOTS = 16;
 export const DEFAULT_POINTS_BY_PLACE = [100, 50, 25, 0];
 export const STARTING_POINTS = 1000;
 export const RESULT_TIMING = { impact: 780, victory: 4200, summary: 5800 };
+export const PRIZE_TIMING = { roll: 5000, victory: 2400, entrance: 440, cueLag: 1200 };
 
 // Desempates. A veces dos candidatos se quedan con un solo cupo y lo deciden en un duelo a pantalla completa.
 // El servidor elige quién gana y qué duelo toca; /pantalla solo lo anima. `ms` es lo que dura el duelo entero

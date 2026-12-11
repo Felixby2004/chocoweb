@@ -26,9 +26,12 @@ import {
   alertEvents,
   tickPlan,
   startPlan,
+  prizeDrumEvents,
+  prizeVictoryEvents,
   hz,
 } from './score.js';
 import { duelScore } from './duel-score.js';
+import { PRIZE_TIMING } from './shared.js';
 
 const CHANNELS = ['music', 'sfx'];
 const KEY = { music: 'chocoweb.music', sfx: 'chocoweb.sfx' };
@@ -49,6 +52,7 @@ let back = null; // retroalimentación del eco
 let lastRow = -1; // último clic de ruleta (ctx.currentTime), para espaciarlos
 let duelOut = null; // la música de un duelo no pasa por musicOut: la de fiesta se calla y esta suena entera
 let duelRun = null; // { bus, tone, until }: el duelo que está sonando
+let prizeRun = null;
 let ducked = 'none'; // 'none' | 'spin' (giran las ruletas) | 'duel' (hay un duelo a pantalla completa)
 let scene = null; // la escena que se ve; en el sorteo suena la música de fiesta
 let timer = null;
@@ -103,8 +107,9 @@ function applyLevels() {
   const t = ctx.currentTime;
   musicOut.gain.cancelScheduledValues(t);
   // Mientras suena la música de un duelo, la de la sala se calla del todo.
-  const level = duelRun ? 0 : DUCK[ducked][mode === 'party' ? 'party' : 'other'];
-  musicOut.gain.setTargetAtTime(want.music && room.music ? level : 0, t, duelRun ? 0.12 : 0.35);
+  const foregroundMusic = duelRun || prizeRun?.music;
+  const level = foregroundMusic ? 0 : prizeRun ? 0.22 : DUCK[ducked][mode === 'party' ? 'party' : 'other'];
+  musicOut.gain.setTargetAtTime(want.music && room.music ? level : 0, t, foregroundMusic ? 0.12 : 0.35);
   duelOut.gain.cancelScheduledValues(t);
   duelOut.gain.setTargetAtTime(want.music && room.music ? 1 : 0, t, 0.08);
   sfxOut.gain.cancelScheduledValues(t);
@@ -197,7 +202,7 @@ function remainingAt(ahead = 0) {
 // ---------- música ----------
 
 function pumpMusic(now) {
-  if (duelRun) {
+  if (duelRun || prizeRun?.music) {
     // Suena la música de un duelo: la de la sala espera y, al volver, empieza de nuevo desde su compás 1.
     nextAt = 0;
     step = 0;
@@ -248,6 +253,7 @@ function pumpTicks(now) {
 function pump() {
   if (!ctx || ctx.state !== 'running') return;
   const now = ctx.currentTime;
+  if (prizeRun && now >= prizeRun.until) prizeStop();
   if (musicLive()) pumpMusic(now);
   if (sfxLive()) pumpTicks(now);
 }
@@ -408,10 +414,42 @@ function duelStop(quick = false) {
   }
 }
 
+function prizeStop() {
+  if (!prizeRun) return;
+  const { bus } = prizeRun;
+  prizeRun = null;
+  bus.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+  setTimeout(() => bus.disconnect(), 90);
+  applyLevels();
+}
+
+function prizeCue(kind, elapsed = 0) {
+  prizeStop();
+  const roll = kind === 'roll';
+  if (!(roll ? sfxLive() : musicLive())) return false;
+  const base = ctx.currentTime + 0.012 - elapsed / 1000;
+  const until = base + (roll ? PRIZE_TIMING.roll : PRIZE_TIMING.victory) / 1000;
+  if (until <= ctx.currentTime) return false;
+  const bus = ctx.createGain();
+  bus.connect(roll ? sfxBus : duelOut);
+  const events = roll ? prizeDrumEvents() : prizeVictoryEvents();
+  for (const event of events) {
+    const at = base + event.at;
+    if (at < ctx.currentTime) continue;
+    if (event.noise) noise({ ...event, at, bus });
+    else note({ ...event, at, bus });
+  }
+  prizeRun = { bus, until, music: !roll };
+  applyLevels();
+  return true;
+}
+
 const sound = {
   status,
   duelStart,
   duelStop,
+  prizeCue,
+  prizeStop,
   onChange(fn) {
     listeners.add(fn);
     fn({ music: status('music'), sfx: status('sfx') });

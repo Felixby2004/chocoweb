@@ -13,6 +13,8 @@
 // Un evento es { at, freq, to?, dur, gain, wave, width?, attack?, bus } con at y dur en segundos.
 // La batería es { noise: true, hp?, from, to, at, dur, gain, bus }: ruido filtrado en vez de un tono.
 
+import { PRIZE_TIMING } from './shared.js';
+
 export const TENSE_FROM = 300; // segundos: desde aquí la música se pone tensa y los segundos suenan
 export const CALM_BPM = 76;
 export const CALM_STEP = 60 / CALM_BPM / 2; // cada paso es una corchea
@@ -209,4 +211,33 @@ export function startPlan() {
   out.push({ at: 0, freq: hz(48), dur: 1.1, gain: 0.16, wave: 'triangle', bus: 'sfx' });
   out.push({ at: 0.7, freq: hz(88), dur: 0.7, gain: 0.07, wave: 'pulse', width: 0.5, bus: 'sfx' });
   return out;
+}
+
+export function prizeDrumEvents() {
+  const end = PRIZE_TIMING.roll / 1000;
+  const events = [];
+  for (let at = 0, hit = 0; at < end - 0.04; hit++) {
+    const progress = at / end;
+    const accent = hit % 4 === 0;
+    const dur = Math.min(0.105, end - at);
+    const gain = (accent ? 0.15 : 0.095) * (0.63 + 0.37 * progress);
+    events.push({ noise: true, from: 3600, to: 590, at, dur, gain, bus: 'sfx' });
+    if (accent) events.push({ freq: 155, to: 61, at, dur, gain: gain * 0.85, wave: 'triangle', attack: 0.004, bus: 'sfx' });
+    at += 0.16 - 0.106 * progress;
+  }
+  return events;
+}
+
+export function prizeVictoryEvents() {
+  const melody = [[72, 0], [76, 0.14], [79, 0.28], [84, 0.48], [79, 0.76], [88, 0.92], [84, 1.18]];
+  const events = melody.map(([midi, at]) => ({
+    freq: hz(midi), at, dur: at === 1.18 ? 1.12 : 0.24, gain: 0.105, wave: 'pulse', width: 0.25, bus: 'music',
+  }));
+  return [...events,
+    { freq: 155, to: 40, at: 0, dur: 0.48, gain: 0.19, wave: 'sine', attack: 0.004, bus: 'music' },
+    { noise: true, hp: true, from: 4800, to: 1500, at: 0, dur: 0.28, gain: 0.11, bus: 'music' },
+    ...[48, 55, 64, 67].map((midi) => ({
+      freq: hz(midi), at: 1.18, dur: 1.17, gain: 0.061, wave: 'triangle', bus: 'music',
+    })),
+  ];
 }

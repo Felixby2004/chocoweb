@@ -214,7 +214,10 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
       if (!PHOTO_KEY.test(key)) return res.sendStatus(404);
       const { value: readable } = await access((active) => isAuthed(req)
         ? active.state.prizes.some((prize) => [prize.winnerImage, prize.runnerUpImage].includes(key))
-        : active.view().prizes.some((prize) => prize.display?.image === '/premios/imagen/' + key));
+        : active.view().prizes.some(({ display }) => {
+          const url = '/premios/imagen/' + key;
+          return display?.image === url || display?.photos?.includes(url);
+        }));
       if (!readable) return res.sendStatus(404);
       const url = await supabase.photoUrl(key);
       if (!url) return res.sendStatus(404);

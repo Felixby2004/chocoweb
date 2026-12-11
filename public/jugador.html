@@ -17,8 +17,16 @@
       <form action="/jugador/salir" method="post" id="logout" hidden><button type="submit">Salir</button></form>
     </header>
     <section id="login" class="player-section">
-      <a class="player-button" id="google" href="/jugador/google" aria-describedby="google-note">Iniciar sesión con Google</a>
-      <p id="google-note" class="muted">Entra con tu correo UNITRU.</p>
+      <a class="player-button" id="google" href="/jugador/google" aria-describedby="google-note">
+        <svg class="player-button__icon" width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <path fill="#ea4335" d="M5 1h6v1h2v1h1v1h-2v1h-2V4H6v1H4v2H2V4h1V3h2z"/>
+          <path fill="#fbbc05" d="M1 6h3v4h1v2H3v-1H2V9H1z"/>
+          <path fill="#34a853" d="M4 10h1v1h1v1h5v-1h2v2h-1v1h-2v1H6v-1H4v-1H3v-2h1z"/>
+          <path fill="#4285f4" d="M8 7h7v4h-1v2h-2v-1h-1v-2h1V9H8z"/>
+        </svg>
+        <span>Iniciar sesión con Google</span>
+      </a>
+      <p id="google-note" class="muted">Entra con tu correo institucional.</p>
     </section>
     <section id="profile" class="player-section" hidden>
       <h2>Registra tu nombre</h2>

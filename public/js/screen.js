@@ -1,6 +1,6 @@
 import { connect } from './socket.js';
 import { $, html, mount, clockText, dayText, startText, split, pad2, hex8, activityIcon } from './dom.js';
-import { SPIN, RESULT_TIMING, DUEL, DUELS, SCENE_LABEL, activityTypeKey, activityTypeLabel, hex, modeText, teamLetter, slotsOf, playersSpinMs, playersSettleMs, secondsUntil } from './shared.js';
+import { SPIN, RESULT_TIMING, PRIZE_TIMING, DUEL, DUELS, SCENE_LABEL, activityTypeKey, activityTypeLabel, hex, modeText, teamLetter, slotsOf, playersSpinMs, playersSettleMs, secondsUntil } from './shared.js';
 import { createReel, motionReduced } from './reel.js';
 import { createTransitions } from './fx.js';
 import { createMascots } from './mascot.js';
@@ -605,27 +605,90 @@ function leaderboard(root) {
 // ---------- premios ----------
 
 function premioSeleccionado(display) {
+  const photo = (image, alt) => image
+    ? html`<img class="prize-contender__image" src="${image}" alt="${alt}">`
+    : html`<div class="prize-contender__empty">Foto pendiente</div>`;
+  const pair = display.photos ?? [];
   return html`<section class="sc sc-premios sc-premios--matchup ${display.revealed ? 'sc-premios--revealed' : ''}">
     <h1 class="title">${display.title}</h1>
-    <div class="prize-matchup">
-      <figure class="prize-contender ${display.revealed ? 'is-revealed' : ''}">
-        ${display.image ? html`<img class="prize-contender__image" src="${display.image}" alt="">` : html`<div class="prize-contender__image" aria-hidden="true"></div>`}
-        ${display.revealed ? html`<figcaption class="prize-contender__name">${display.name}</figcaption>` : ''}
+    ${display.revealed ? html`<div class="prize-matchup">
+      <figure class="prize-contender is-revealed">
+        ${photo(display.image, '')}
+        <figcaption class="prize-contender__name" role="status">${display.name}</figcaption>
       </figure>
-    </div>
+    </div>` : html`<div class="prize-matchup prize-matchup--versus">
+      <figure class="prize-contender">${photo(pair[0], 'Primera foto finalista')}</figure>
+      <div class="prize-versus">
+        <strong>VS</strong>
+        ${display.revealAt ? html`<p class="prize-countdown" role="status" data-prize-clock>Revelando…</p>` : ''}
+      </div>
+      <figure class="prize-contender">${photo(pair[1], 'Segunda foto finalista')}</figure>
+    </div>`}
   </section>`;
 }
 
 function premios(root) {
   const seen = new Map();
+  let displayKey;
+  let selectedId;
+  let revealAt;
+  let showingWinner = false;
+  let rollStarted = false;
+
+  function tick(now) {
+    if (!revealAt || state.scene !== 'premios') return;
+    const clock = $('[data-prize-clock]', root);
+    const left = revealAt - now;
+    const next = left > 0 ? `Revelando en ${Math.ceil(left / 1000)} s` : 'Revelando…';
+    if (clock && clock.textContent !== next) clock.textContent = next;
+    if (!preview && !rollStarted && left > 0) {
+      rollStarted = sound.prizeCue('roll', Math.max(0, PRIZE_TIMING.roll - left));
+    }
+  }
+
   return {
     update(st) {
       const selected = st.prizes.find((prize) => prize.id === st.selectedPrizeId);
-      if (selected?.display) {
-        mount(root, premioSeleccionado(selected.display));
+      const display = selected?.display;
+      if (display) {
+        const key = JSON.stringify([selected.id, display]);
+        if (key === displayKey) return;
+        const fresh = revealAt && display.revealed && display.revealedAt === revealAt && selected.id === selectedId &&
+          Math.abs(sock.now() - revealAt) <= PRIZE_TIMING.cueLag;
+        if (display.revealAt !== revealAt || selected.id !== selectedId || (showingWinner && !display.revealed)) {
+          if (!preview) sound.prizeStop();
+          revealAt = display.revealAt;
+          rollStarted = false;
+        }
+        displayKey = key;
+        selectedId = selected.id;
+        showingWinner = display.revealed;
+        const previous = [...root.querySelectorAll('img.prize-contender__image')];
+        mount(root, premioSeleccionado(display));
+        for (const image of root.querySelectorAll('img.prize-contender__image')) {
+          const index = previous.findIndex((old) => old.getAttribute('src') === image.getAttribute('src'));
+          if (index < 0) continue;
+          const [saved] = previous.splice(index, 1);
+          saved.alt = image.alt;
+          image.replaceWith(saved);
+        }
+        if (fresh && !preview) {
+          sound.prizeCue('victory');
+          if (!motionReduced()) {
+            $('.is-revealed', root).animate(
+              [{ clipPath: 'inset(0 42%)' }, { clipPath: 'inset(0 0%)' }],
+              { duration: PRIZE_TIMING.entrance, easing: 'steps(6, end)' },
+            );
+          }
+        }
+        tick(sock.now());
         return;
       }
 
+      if (!preview) sound.prizeStop();
+      displayKey = selectedId = revealAt = undefined;
+      showingWinner = false;
+      rollStarted = false;
       if (!st.prizes.length) {
         mount(root, html`<section class="sc sc-premios"><h1 class="title">Premios Sistemas</h1><ol class="dump"><li class="pending"><b>Por definir</b><span>Los premios se anuncian más adelante.</span></li></ol></section>`);
         return;
@@ -636,6 +699,10 @@ function premios(root) {
         return html`<li class="row ${p.revealed ? '' : 'is-hidden'} ${fresh ? 'is-changed' : ''}"><span class="addr">${hex(i + 1, 2)}</span><span class="what"><b>${p.title}</b></span><span class="winner">${p.revealed ? p.winner : html`<span class="sr-only">sin revelar</span>`}</span></li>`;
       });
       mount(root, html`<section class="sc sc-premios"><h1 class="title">Premios Sistemas</h1><ol class="dump">${rows}</ol></section>`);
+    },
+    tick,
+    destroy() {
+      if (!preview) sound.prizeStop();
     },
   };
 }
@@ -1107,9 +1174,11 @@ sock = connect({
       applyLook();
     }
     const targetScene = state.scene;
+    if (!preview && targetScene !== 'premios') sound.prizeStop();
     if (transitioning) {
       if (current.name === targetScene) current.api.update(state);
     } else if (current.name && targetScene !== current.name && !preview && !motionReduced() &&
+      !(targetScene === 'premios' && state.selectedPrizeId) &&
       !(targetScene === 'sorteo' && state.draw?.phase === 'result') &&
       !(targetScene === 'leaderboard' && state.leaderboard.fromResult)) {
       transitioning = true;

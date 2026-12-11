@@ -772,6 +772,10 @@ html.is-reduced .sc-itinerario .it-progress i {
   place-items: center;
   min-height: 0;
 }
+.prize-matchup--versus {
+  grid-template-columns: minmax(0, 1fr) calc(var(--u) * 24) minmax(0, 1fr);
+  align-items: center;
+}
 .prize-contender {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -782,6 +786,32 @@ html.is-reduced .sc-itinerario .it-progress i {
   margin: 0;
   border: 1px solid var(--line);
   background: var(--raise);
+}
+.prize-matchup--versus .prize-contender {
+  width: 100%;
+}
+.prize-versus {
+  position: relative;
+  color: var(--ink);
+  font: calc(var(--u) * 4) / 1.2 var(--font-game);
+  text-align: center;
+}
+.prize-versus strong { font-weight: 400; }
+.prize-countdown {
+  position: absolute;
+  top: calc(100% + var(--u) * 1.6);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  color: var(--ink-2);
+  font: calc(var(--u) * 3.4) / 1.1 var(--font);
+  white-space: nowrap;
+}
+.prize-contender__empty {
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+  font-size: calc(var(--u) * 3.4);
 }
 .prize-contender__image {
   display: block;

@@ -65,7 +65,10 @@ export function createSupabase({ url, key, fetcher = fetch } = {}) {
 
   async function read(knownVersion) {
     const params = { id: 'eq.1', select: 'version,data' };
-    if (Number.isSafeInteger(knownVersion)) params.or = `(version.neq.${knownVersion},advance_at.lte.${Date.now()})`;
+    if (Number.isSafeInteger(knownVersion)) {
+      const now = Date.now();
+      params.or = `(version.neq.${knownVersion},advance_at.lte.${now},data->prizeRevealAt.lte.${now})`;
+    }
     const [row] = await (await request(pathFor(params))).json();
     return row ?? null;
   }
@@ -139,7 +142,7 @@ export function createCloudStore(supabase) {
       for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
         const { version, data } = row;
         const store = new Store({ initialState: data, timers: false });
-        const advanced = store.advanceDueResult();
+        const advanced = store.advanceDuePresentation();
         if (version === knownVersion && !advanced && !write) return null;
         // Primero persiste un avance pendiente si el comando falla por el nuevo estado.
         if (advanced && write) {
