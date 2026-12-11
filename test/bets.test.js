@@ -44,20 +44,42 @@ test('una apuesta descuenta, reparte el pozo de perdedores y se revierte con el 
   assert.deepEqual(market.bets.map((bet) => bet.payout), [0, 0, 141]);
 });
 
-test('los premios solo se revelan y no admiten apuestas', () => {
+test('las diez categorías admiten apuestas y el pozo se liquida al revelar la categoría elegida', () => {
   let now = Date.now();
   const store = fixtureStore({ now: () => now });
-  const [prize] = store.state.prizes;
-  assert.throws(() => store.apply('prizes.reveal', { id: prize.id, revealed: true }), /Selecciona/);
+  const eligible = store.view({ control: true }).prizes.filter((p) => p.betEligible);
+  assert.equal(eligible.length, 10);
+  const [prize, other] = eligible;
+  const excluded = store.state.prizes[0];
+  assert.throws(() => store.apply('bets.open', { kind: 'prize', targetId: excluded.id }), /no admite/);
+  for (const p of eligible) store.apply('bets.open', { kind: 'prize', targetId: p.id });
+  store.apply('settings.set', { duels: false });
+  store.apply('draw.game', { gameId: 2 });
+  store.apply('draw.players');
+  store.apply('draw.confirm');
+  store.apply('bets.open', { kind: 'game' });
+  assert.equal(store.playerView(1).markets.length, 11);
+  const market = store.state.markets.find((m) => m.targetId === prize.id);
+  const leg = market.options.find((o) => o.id !== market.prizeWinnerOption);
+  store.placeBet(1, { marketId: market.id, optionId: market.prizeWinnerOption, stake: 100 });
+  store.placeBet(2, { marketId: market.id, optionId: leg.id, stake: 75 });
+  assert.equal(store.playerView(1).markets.find((m) => m.id === market.id).prizeWinnerOption, undefined);
   store.apply('prizes.select', { id: prize.id });
-  assert.throws(() => store.apply('bets.open', { kind: 'prize' }), /Actividades/);
-  assert.equal(store.view().prizes[0].display.name, undefined);
+  const projected = () => store.view().prizes.find((p) => p.id === prize.id);
   store.apply('prizes.reveal', { id: prize.id, revealed: true });
-  assert.equal(store.view().prizes[0].display.name, undefined, 'el nombre espera al redoble');
-  assert.equal(store.playerView(1).points, 1000);
+  assert.equal(projected().display.name, undefined, 'el nombre espera al redoble');
+  assert.equal(market.status, 'locked');
+  assert.equal(store.state.markets.find((m) => m.targetId === other.id).status, 'open');
+  assert.equal(store.view({ control: true }).market.kind, 'game');
+  assert.equal(store.playerView(1).points, 900);
   now += PRIZE_TIMING.roll;
   assert.equal(store.advanceDuePresentation(), true);
-  assert.equal(store.view().prizes[0].display.name, prize.winner);
+  assert.equal(projected().display.name, prize.winner);
+  assert.equal(store.playerView(1).points, 1075);
+  assert.equal(store.playerView(2).points, 925);
+  assert.equal(store.advanceDuePresentation(), false);
+  store.apply('prizes.reveal', { id: prize.id, revealed: false });
+  assert.throws(() => store.apply('bets.open', { kind: 'prize', targetId: prize.id }), /ya empezó/);
 });
 
 test('cancelar devuelve los puntos y una apuesta fallida pierde lo apostado aunque nadie acierte', () => {

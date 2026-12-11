@@ -784,8 +784,6 @@ html.is-reduced .sc-itinerario .it-progress i {
   min-width: 0;
   min-height: 0;
   margin: 0;
-  border: 1px solid var(--line);
-  background: var(--raise);
 }
 .prize-matchup--versus .prize-contender {
   width: 100%;
@@ -807,12 +805,19 @@ html.is-reduced .sc-itinerario .it-progress i {
   font: calc(var(--u) * 3.4) / 1.1 var(--font);
   white-space: nowrap;
 }
-.prize-contender__empty {
+.prize-contender__media {
   display: grid;
-  place-items: center;
-  color: var(--ink-2);
-  font-size: calc(var(--u) * 3.4);
+  place-items: end center;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
 }
+.prize-artwork {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--prize-ratio, 1)));
+  height: min(100cqh, calc(100cqw / var(--prize-ratio, 1)));
+}
+.prize-artwork:not(.has-photo) { align-self: center; max-width: 72%; max-height: 80%; }
 .prize-contender__image {
   display: block;
   width: 100%;
@@ -820,21 +825,30 @@ html.is-reduced .sc-itinerario .it-progress i {
   min-height: 0;
   object-fit: contain;
 }
+.prize-contender__sticker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.has-photo > .prize-contender__sticker {
+  inset: auto 4% 4% auto;
+  width: 32%;
+  height: 32%;
+  object-position: right bottom;
+}
 .prize-contender__name {
   display: grid;
   place-items: center;
-  min-height: calc(var(--u) * 10);
-  padding: calc(var(--u) * 2);
-  border-top: 1px solid var(--line);
-  background: var(--raise);
+  padding: calc(var(--u) * 2) 0 0;
   color: var(--ink);
   font: calc(var(--u) * 3.2) / 1.35 var(--font-game);
   overflow-wrap: anywhere;
   text-align: center;
 }
 .prize-contender.is-revealed .prize-contender__name {
-  background: var(--changed);
-  color: var(--on-changed);
+  color: var(--changed);
 }
 .sc-premios .row {
   grid-template-columns: calc(var(--u) * 9) minmax(0, 1fr) calc(var(--u) * 70);

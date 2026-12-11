@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { CmdError, Store } from '../server/store.js';
 import { createSupabase, PHOTO_KEY, PHOTO_LIMIT, PHOTO_TYPES } from '../server/supabase.js';
 import { loadEnv } from '../server/env.js';
+import { PRIZE_MEDIA_FIELDS } from '../public/js/prize-display.js';
 
 loadEnv();
 
@@ -20,7 +21,7 @@ try {
     throw new CmdError('El archivo no contiene un estado de Chocoweb.');
   }
   const store = new Store({ initialState: data, timers: false });
-  const photos = new Set(store.state.prizes.flatMap((prize) => [prize.winnerImage, prize.runnerUpImage]).filter(Boolean));
+  const photos = new Set(store.state.prizes.flatMap((prize) => Object.values(PRIZE_MEDIA_FIELDS).map((field) => prize[field])).filter(Boolean));
   const images = Object.fromEntries(Object.entries(PHOTO_TYPES).map(([mime, ext]) => [ext, mime]));
   for (const photo of photos) {
     if (!PHOTO_KEY.test(photo)) throw new CmdError('El estado contiene una ruta de foto no válida.');
@@ -31,7 +32,7 @@ try {
     else await supabase.upload(photo, bytes, images[photo.split('.').at(-1)]);
   }
   if (!await supabase.insert(store.state)) throw new CmdError('Otro proceso creó el evento. Se conservó el estado de Supabase.');
-  console.log(`Importado: ${store.state.participants.length} participantes, ${store.state.games.length} actividades, ${store.state.prizes.length} premios y ${photos.size} fotos.`);
+  console.log(`Importado: ${store.state.participants.length} participantes, ${store.state.games.length} actividades, ${store.state.prizes.length} premios y ${photos.size} archivos de premios.`);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

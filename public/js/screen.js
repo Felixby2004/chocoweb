@@ -609,21 +609,22 @@ function leaderboard(root) {
 // ---------- premios ----------
 
 function premioSeleccionado(display) {
-  const photo = (image, alt) => image
-    ? html`<img class="prize-contender__image" src="${image}" alt="${alt}">`
-    : html`<div class="prize-contender__empty">Foto pendiente</div>`;
-  const contender = ({ image, name }) => html`<figure class="prize-contender">
-    ${photo(image, '')}
-    <figcaption class="prize-contender__name">${name}</figcaption>
+  const still = preview || motionReduced();
+  const contender = ({ image, sticker, name }, revealed = false) => html`<figure class="prize-contender ${revealed ? 'is-revealed' : ''}">
+    <div class="prize-contender__media">
+      ${image || sticker ? html`<div class="prize-artwork ${image ? 'has-photo' : ''}">
+        ${image ? html`<img class="prize-contender__image" data-prize-img src="${image}" alt="">` : ''}
+        ${sticker ? html`<img class="prize-contender__sticker" data-prize-img src="${sticker}" alt="" ${still ? 'hidden' : ''}>
+          ${still ? html`<canvas class="prize-contender__sticker" aria-hidden="true"></canvas>` : ''}` : ''}
+      </div>` : ''}
+    </div>
+    <figcaption class="prize-contender__name" ${revealed ? html`role="status"` : ''}>${name}</figcaption>
   </figure>`;
   const pair = display.contenders ?? [];
   return html`<section class="sc sc-premios sc-premios--matchup ${display.revealed ? 'sc-premios--revealed' : ''}">
     <h1 class="title">${display.title}</h1>
     ${display.revealed ? html`<div class="prize-matchup">
-      <figure class="prize-contender is-revealed">
-        ${photo(display.image, '')}
-        <figcaption class="prize-contender__name" role="status">${display.name}</figcaption>
-      </figure>
+      ${contender(display, true)}
     </div>` : html`<div class="prize-matchup prize-matchup--versus">
       ${contender(pair[0] ?? {})}
       <div class="prize-versus">
@@ -633,6 +634,25 @@ function premioSeleccionado(display) {
       ${contender(pair[1] ?? {})}
     </div>`}
   </section>`;
+}
+
+function sizePrizeImage(image) {
+  const artwork = image.parentElement;
+  const isPhoto = image.classList.contains('prize-contender__image');
+  const still = !isPhoto && artwork.querySelector('canvas');
+  const ready = () => {
+    const { naturalWidth: width, naturalHeight: height } = image;
+    if (!width || !height || image.parentElement !== artwork) return;
+    if (isPhoto || !artwork.classList.contains('has-photo')) artwork.style.setProperty('--prize-ratio', width / height);
+    if (still) {
+      const scale = Math.min(1, 768 / Math.max(width, height));
+      still.width = Math.max(1, Math.round(width * scale));
+      still.height = Math.max(1, Math.round(height * scale));
+      still.getContext('2d')?.drawImage(image, 0, 0, still.width, still.height);
+    }
+  };
+  if (image.complete) ready();
+  else image.addEventListener('load', ready, { once: true });
 }
 
 function premios(root) {
@@ -671,14 +691,18 @@ function premios(root) {
         displayKey = key;
         selectedId = selected.id;
         showingWinner = display.revealed;
-        const previous = [...root.querySelectorAll('img.prize-contender__image')];
+        const previous = [...root.querySelectorAll('[data-prize-img]')];
         mount(root, premioSeleccionado(display));
-        for (const image of root.querySelectorAll('img.prize-contender__image')) {
-          const index = previous.findIndex((old) => old.getAttribute('src') === image.getAttribute('src'));
-          if (index < 0) continue;
-          const [saved] = previous.splice(index, 1);
-          saved.alt = image.alt;
-          image.replaceWith(saved);
+        for (const image of root.querySelectorAll('[data-prize-img]')) {
+          const index = previous.findIndex((old) => old.className === image.className && old.getAttribute('src') === image.getAttribute('src'));
+          if (index < 0) {
+            sizePrizeImage(image);
+          } else {
+            const [saved] = previous.splice(index, 1);
+            saved.hidden = image.hidden;
+            image.replaceWith(saved);
+            sizePrizeImage(saved);
+          }
         }
         if (fresh && !preview) {
           sound.prizeCue('victory');

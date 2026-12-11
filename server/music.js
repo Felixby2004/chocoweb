@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SONG_EXTENSIONS } from '../public/js/song.js';
+import { SONG_EXTENSIONS, SONG_UPLOAD_TYPES } from '../public/js/song.js';
 import { audioDuration } from './audio-duration.js';
 
 export const MUSIC_DIR = fileURLToPath(new URL('../public/musica-fondo/', import.meta.url));
@@ -47,3 +47,31 @@ export function listTracks(dir = MUSIC_DIR, { hash = false } = {}) {
 }
 
 export const trackNames = (dir = MUSIC_DIR) => listTracks(dir).map((track) => track.name);
+
+export function uploadTrackName(value) {
+  if (typeof value !== 'string' || value.length > 250) return null;
+  const extension = extname(value).slice(1).toLowerCase();
+  if (!Object.hasOwn(SONG_UPLOAD_TYPES, extension)) return null;
+  const stem = value.slice(0, -extension.length - 1).normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/gi, '_').replace(/^_+/, '').slice(0, 110).replace(/_+$/, '');
+  return (stem || 'Cancion') + '.' + extension;
+}
+
+export function uniqueTrackName(name, tracks) {
+  const used = new Set(tracks.map((track) => track.name.toLowerCase()));
+  const dot = name.lastIndexOf('.');
+  let next = name;
+  for (let i = 2; used.has(next.toLowerCase()); i++) next = name.slice(0, dot) + '_' + i + name.slice(dot);
+  return next;
+}
+
+export function trackHeader(bytes, extension) {
+  if (bytes.length < 16) return false;
+  switch (extension) {
+    case 'mp3': return bytes.toString('ascii', 0, 3) === 'ID3' || (bytes[0] === 255 && (bytes[1] & 0xe0) === 0xe0);
+    case 'ogg': return bytes.toString('ascii', 0, 4) === 'OggS';
+    case 'm4a': return bytes.toString('ascii', 4, 8) === 'ftyp';
+    case 'wav': return bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WAVE';
+    default: return false;
+  }
+}

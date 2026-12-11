@@ -25,7 +25,7 @@ export default function handler(req, res) {
   const url = new URL(req.url, 'http://chocoweb.local');
   const rewritten = url.searchParams.getAll('__chocoweb').at(-1);
   if (url.pathname === '/api/chocoweb') {
-    if (!rewritten || !/^\/(?:pantalla|control|jugador|premios|estado|healthz)(?:\/[\w.-]+)*\/?$/.test(rewritten) || rewritten.split('/').some((p) => p === '.' || p === '..')) {
+    if (!rewritten || !/^\/(?:pantalla|control|jugador|premios|estado|musica-fondo|healthz)(?:\/[\w.-]+)*\/?$/.test(rewritten) || rewritten.split('/').some((p) => p === '.' || p === '..')) {
       res.writeHead(404).end();
       return;
     }

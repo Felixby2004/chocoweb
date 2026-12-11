@@ -50,8 +50,7 @@ function render(state) {
       const pot = markets.querySelector(`[data-total="${market.id}"]`);
       if (pot) pot.textContent = `${market.total} puntos apostados`;
     }
-    const stake = $('[name="stake"]', markets);
-    if (stake) stake.max = Math.max(0, state.points);
+    for (const stake of markets.querySelectorAll('[name="stake"]')) stake.max = Math.max(0, state.points);
     return;
   }
   lastRender = key;
@@ -62,6 +61,7 @@ function render(state) {
     const ticket = m.ticket;
     const name = ticket && m.options.find((o) => o.id === ticket.optionId)?.label;
     return html`<section class="player-section"><h2>${m.title}</h2>
+      ${m.kind === 'prize' ? html`<p class="muted">Premios Sistemas</p>` : ''}
       <p class="muted" data-total="${m.id}">${m.total} puntos apostados</p>
       ${ticket ? html`<p>Apostaste ${ticket.stake} puntos a ${name}.</p>
         <p>${ticket.payout === undefined ? m.status === 'locked' ? 'Apuestas cerradas. Resultado pendiente.' : 'Apuesta registrada.'
@@ -96,7 +96,7 @@ async function refresh() {
     theme(data.look);
     $('#login').hidden = data.authenticated;
     $('#logout').hidden = !data.authenticated;
-    const ready = data.authenticated && !data.unlisted;
+    const ready = data.authenticated;
     const first = $('#balance').hidden;
     $('#balance').hidden = !ready;
     $('#player-nav').hidden = !ready;
@@ -104,18 +104,14 @@ async function refresh() {
       markets.replaceChildren();
       lastRender = '';
       say(errors[errorCode] ?? (data.google ? '' : errors.config), Boolean(errors[errorCode] || !data.google));
-    } else if (ready) {
+    } else {
       $('#points').textContent = data.points.toLocaleString('es-PE');
       if (data.name) $('#player-name').textContent = data.name;
       $('#open-bets').hidden = betsPage;
       $('#back-balance').hidden = !betsPage;
       if (betsPage) render(data);
       if (first || status.dataset.network) say();
-    } else if (data.unlisted) {
-      markets.replaceChildren();
-      lastRender = '';
-      say(`${data.email} no está en la lista de participantes. Avisa a quien organiza el evento para que te agregue.`, true);
-    } else if (status.textContent === 'Consultando tu perfil…' || status.dataset.network) say();
+    }
     delete status.dataset.network;
   } catch {
     retryIn = 12000;

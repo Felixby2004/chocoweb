@@ -4,8 +4,22 @@ export const UNITRU_DOMAIN = 'unitru.edu.pe';
 export const normalizeEmail = (value) => String(value ?? '').trim().toLowerCase();
 export const unitruEmail = (email) => /^[^\s@]+@unitru\.edu\.pe$/.test(email);
 export const totalPoints = (person) => STARTING_POINTS + (person.points ?? 0) + (person.betDelta ?? 0);
-export const activeMarket = (state) => state.markets.find((market) => ['open', 'locked'].includes(market.status));
+export const isActiveMarket = (market) => market.status === 'open' || market.status === 'locked';
+export const activeMarket = (state, kind, targetId) => state.markets.find((market) =>
+  isActiveMarket(market) && (!kind || market.kind === kind) && (targetId === undefined || market.targetId === targetId));
 export const optionId = (id, team) => team === null ? `p${id}` : `t${team}`;
+
+const prizeCategories = new Set([
+  'A LOS AMIGOS CON DERECHO', 'AL APODO DEL AÑO', 'A LA PAREJA DEL AÑO', 'AL MÁS CHALÓN',
+  'AL BORRACHO DEL AÑO', 'AL MEJOR DELEGADO', 'LA MÁS PODEROSA', 'AL CACHUDO/A DEL AÑO',
+  'AL PROFE DEL AÑO', 'AL STICKER DEL AÑO',
+].map(prizeCategoryKey));
+
+function prizeCategoryKey(title) {
+  return String(title ?? '').normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/gu, ' ').toLowerCase();
+}
+
+export const prizeBetEligible = (title) => prizeCategories.has(prizeCategoryKey(title));
 
 export function gameOptions(draw, participants) {
   if (draw.phase === 'published') {
@@ -20,7 +34,7 @@ export function gameOptions(draw, participants) {
 }
 
 export function marketSummary(market) {
-  const { bets, ...details } = market;
+  const { bets, prizeWinnerOption, ...details } = market;
   const stakes = new Map();
   let total = 0;
   for (const bet of bets) {

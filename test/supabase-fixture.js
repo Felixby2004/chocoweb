@@ -20,6 +20,7 @@ export async function fakeSupabase({ data, delayWrites } = {}) {
     const bytes = Buffer.concat(chunks);
     const body = req.headers['content-type']?.includes('application/json') && bytes.length ? JSON.parse(bytes) : null;
     const key = url.pathname.split('/').at(-1);
+    const bucket = url.pathname.split('/').at(-2);
     if (url.pathname.startsWith(photoPrefix + 'upload/sign/') && req.method === 'PUT' && url.searchParams.get('token') === 'mock-upload') {
       photos.set(key, { bytes, type: req.headers['content-type'] });
       return reply({ Key: key });
@@ -47,7 +48,8 @@ export async function fakeSupabase({ data, delayWrites } = {}) {
       const filter = url.searchParams.get('or');
       if (filter && row && filter.includes('(version.neq.' + row.version + ',')) {
         const draw = row.data.draw;
-        const due = row.data.scene === 'sorteo' && draw?.phase === 'result' && draw.result.advanceAt <= Date.now();
+        const due = (row.data.scene === 'sorteo' && draw?.phase === 'result' && draw.result.advanceAt <= Date.now()) ||
+          (row.data.scene === 'premios' && row.data.prizeRevealAt <= Date.now() && filter.includes('data->prizeRevealAt.lte.'));
         if (!due) return reply([]);
       }
       return reply(row ? [{ version: row.version, data: row.data }] : []);
@@ -63,11 +65,13 @@ export async function fakeSupabase({ data, delayWrites } = {}) {
       attempts.set(body.p_fingerprint, sum);
       return reply(sum <= 8);
     }
-    if (url.pathname.startsWith(photoPrefix + 'upload/sign/')) return reply({ url: '/object/upload/sign/chocoweb-premios/' + key + '?token=mock-upload' });
-    if (url.pathname.startsWith(photoPrefix + 'sign/')) return photos.has(key) ? reply({ signedURL: '/object/sign/chocoweb-premios/' + key + '?token=mock-read' }) : reply({}, 404);
+    if (url.pathname.startsWith(photoPrefix + 'upload/sign/')) return reply({ url: '/object/upload/sign/' + bucket + '/' + key + '?token=mock-upload' });
+    if (url.pathname.startsWith(photoPrefix + 'sign/')) return photos.has(key) ? reply({ signedURL: '/object/sign/' + bucket + '/' + key + '?token=mock-read' }) : reply({}, 404);
     if (url.pathname.startsWith(photoPrefix + 'authenticated/')) {
       const photo = photos.get(key);
-      return photo ? res.writeHead(206, { 'Content-Type': photo.type }).end(photo.bytes.subarray(0, 32)) : reply({}, 404);
+      if (!photo) return reply({}, 404);
+      const length = Math.min(32, photo.bytes.length);
+      return res.writeHead(206, { 'Content-Type': photo.type, 'Content-Range': `bytes 0-${length - 1}/${photo.bytes.length}` }).end(photo.bytes.subarray(0, length));
     }
     if (url.pathname.startsWith(photoPrefix + 'chocoweb-premios/') && req.method === 'POST') {
       photos.set(key, { bytes, type: req.headers['content-type'] });

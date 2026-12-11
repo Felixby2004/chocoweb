@@ -48,6 +48,10 @@
     {
       "source": "/estado/:ruta*",
       "destination": "/api/chocoweb?__chocoweb=/estado/:ruta*"
+    },
+    {
+      "source": "/musica-fondo/:archivo",
+      "destination": "/api/chocoweb?__chocoweb=/musica-fondo/:archivo"
     }
   ]
 }

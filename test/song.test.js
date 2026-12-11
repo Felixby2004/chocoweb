@@ -284,8 +284,8 @@ test('cambiar de canción pasa a la que anuncia «Siguiente», o a la pedida, y 
   assert.deepEqual([song().track, song().status, song().pos, song().rate], [announced, 'playing', 0, 1.5]);
   store.apply('song.change', { track: 'Tema_largo.wav' });
   assert.equal(song().track, 'Tema_largo.wav');
-  assert.throws(() => store.apply('song.change', { track: 'no-existe.mp3' }), /no está en la carpeta/);
-  assert.throws(() => store.apply('song.play', { track: '../../etc/passwd' }), /no está en la carpeta/);
+  assert.throws(() => store.apply('song.change', { track: 'no-existe.mp3' }), /no está en la biblioteca/);
+  assert.throws(() => store.apply('song.play', { track: '../../etc/passwd' }), /no está en la biblioteca/);
   const { store: empty } = songStore([]);
   assert.throws(() => empty.apply('song.play'), /no tiene canciones/);
   assert.throws(() => empty.apply('song.change'), /no tiene canciones/);

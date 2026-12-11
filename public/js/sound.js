@@ -296,6 +296,7 @@ function build() {
   songSlots = [0, 1].map(() => {
     const el = new Audio();
     el.preload = 'auto';
+    el.crossOrigin = 'anonymous';
     const fade = ctx.createGain();
     fade.gain.value = 0;
     ctx.createMediaElementSource(el).connect(fade);

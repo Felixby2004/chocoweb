@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { SCENES, MAX_SLOTS, DUEL_KINDS, FIGHT_STYLE_KEYS, DEFAULT_POINTS_BY_PLACE, RESULT_TIMING, PRIZE_TIMING, activityFightStyle, slotsOf, normalizeActivityIcon } from '../public/js/shared.js';
 import { THEMES, DEFAULT_FROM, DEFAULT_TO, toMinutes } from '../public/js/palette.js';
 import { DrawError, pickGame, pickDraw, DUEL_CHANCE, secureRng } from './draw.js';
-import { prizeDisplay } from '../public/js/prize-display.js';
-import { activeMarket, finishMarket, gameOptions, marketSummary, normalizeEmail, optionId, restoreMarket, totalPoints } from './bets.js';
+import { PRIZE_MEDIA_FIELDS, prizeDisplay } from '../public/js/prize-display.js';
+import { activeMarket, finishMarket, gameOptions, isActiveMarket, marketSummary, normalizeEmail, optionId, prizeBetEligible, restoreMarket, totalPoints, unitruEmail } from './bets.js';
 import { parseRoster } from './roster.js';
-import { listTracks } from './music.js';
+import { listTracks, uniqueTrackName } from './music.js';
 import { SONG_RATE, SONG_SEEK_MAX, SONG_STATUSES, SONG_TRACKS_MAX, buildQueue, formatTime, quietSong, songNow } from '../public/js/song.js';
 
 export class CmdError extends Error {}
@@ -68,8 +68,7 @@ const int = (v, min, max, fallback) => {
 const bool = (v) => v === true;
 
 function cancelGameMarket(state, roundId) {
-  const market = activeMarket(state);
-  if (market?.kind === 'game' && market.targetId === roundId) finishMarket(state, market);
+  finishMarket(state, activeMarket(state, 'game', roundId));
 }
 
 // ---- música de fondo (ver public/js/song.js) ----
@@ -82,7 +81,7 @@ function cancelGameMarket(state, roundId) {
 function libraryOf(store) {
   const out = [];
   const seen = new Set();
-  for (const item of store.library() ?? []) {
+  for (const item of [...(store.library() ?? []), ...(store.state.uploadedTracks ?? [])]) {
     const name = typeof item === 'string' ? item : item?.name;
     if (typeof name !== 'string' || !name || name.length > 200 || seen.has(name)) continue;
     seen.add(name);
@@ -315,7 +314,7 @@ export class Store extends EventEmitter {
     s.draft ??= null;
     s.markets ??= [];
     for (const market of s.markets) {
-      if (market.kind === 'prize') finishMarket(s, market);
+      if (market.kind === 'prize' && !market.prizeWinnerOption) finishMarket(s, market);
     }
     if (s.draw && !s.draw.roundId) s.draw.roundId = s.nextId++;
     s.itinerary ||= { current: -1, items: [] };
@@ -388,7 +387,10 @@ export class Store extends EventEmitter {
     delete this.state.prizeRevealAt;
     if (prize?.winner) {
       prize.revealed = true;
+      prize.announced = true;
       prize.revealedAt = prizeRevealAt;
+      const market = activeMarket(this.state, 'prize', prize.id);
+      if (market?.prizeWinnerOption) finishMarket(this.state, market, [market.prizeWinnerOption]);
     }
     this.#changed();
     return true;
@@ -410,12 +412,17 @@ export class Store extends EventEmitter {
 
   // Vista que se manda por el socket. La pantalla pública no recibe el historial de puntos.
   view({ control = false } = {}) {
-    const { log, nextId, markets, participants, selectedPrizeWinnerSide, prizeRevealAt, controlRev, ...rest } = this.state;
-    const people = participants.map(({ email, googleSub, betDelta, ...person }) => ({
+    const { log, nextId, markets, participants, selectedPrizeWinnerSide, prizeRevealAt, controlRev, uploadedTracks, ...rest } = this.state;
+    const people = participants.map(({ email, googleSub, nameFromEmail, betDelta, ...person }) => ({
       ...person, points: totalPoints({ ...person, betDelta }), ...(control ? { email } : {}),
     }));
-    const market = activeMarket(this.state);
-    if (control) return { ...rest, participants: people, controlRev, selectedPrizeWinnerSide, ...(prizeRevealAt ? { prizeRevealAt } : {}), log: log.map(({ restoreMarket: saved, ...entry }) => entry), market: market ? marketSummary(market) : null };
+    const market = activeMarket(this.state, 'game');
+    if (control) return {
+      ...rest, participants: people, controlRev, selectedPrizeWinnerSide, ...(prizeRevealAt ? { prizeRevealAt } : {}),
+      prizes: rest.prizes.map((prize) => ({ ...prize, betEligible: prizeBetEligible(prize.title) })),
+      log: log.map(({ restoreMarket: saved, ...entry }) => entry), market: market ? marketSummary(market) : null,
+      prizeMarkets: markets.filter((m) => m.kind === 'prize' && isActiveMarket(m)).map(marketSummary),
+    };
     const { draft, ...publicState } = rest;
     publicState.participants = people;
     publicState.prizes = rest.prizes.map((prize) => ({
@@ -436,15 +443,62 @@ export class Store extends EventEmitter {
     return publicState;
   }
 
+  addUploadedTrack(track) {
+    const tracks = this.state.uploadedTracks ??= [];
+    const existing = tracks.find((file) => file.key === track.key);
+    if (existing) return existing;
+    const bundled = (this.library() ?? []).map((file) => typeof file === 'string' ? { name: file } : file);
+    if (bundled.length + tracks.length >= SONG_TRACKS_MAX) throw new CmdError(`La biblioteca admite hasta ${SONG_TRACKS_MAX} canciones.`);
+    const name = uniqueTrackName(track.name, [...tracks, ...bundled]);
+    const saved = { ...track, name, version: track.key.slice(0, 32) };
+    tracks.push(saved);
+    this.#changed();
+    return saved;
+  }
+
+  institutionalPlayer({ sub, email } = {}) {
+    const address = normalizeEmail(email);
+    if (!sub || !unitruEmail(address)) return null;
+    return this.state.participants.find((p) => p.googleSub === sub)
+      ?? this.state.participants.find((p) => !p.googleSub && normalizeEmail(p.email) === address)
+      ?? null;
+  }
+
+  registerInstitutionalPlayer(identity) {
+    const email = normalizeEmail(identity?.email);
+    if (!identity?.sub || !unitruEmail(email)) throw new CmdError('Usa un correo institucional.');
+    const name = str(identity.name, 60);
+    const existing = this.institutionalPlayer(identity);
+    if (existing) {
+      if (!existing.googleSub || (existing.nameFromEmail && name)) {
+        existing.googleSub = identity.sub;
+        if (existing.nameFromEmail && name) {
+          existing.name = name;
+          delete existing.nameFromEmail;
+        }
+        this.#changed();
+      }
+      return existing;
+    }
+    if (this.state.participants.length >= LIMITS.participants) throw new CmdError('Se alcanzó el límite de participantes.');
+    const person = {
+      id: this.#id(), name: name || email, email, googleSub: identity.sub, present: true, points: 0, played: false,
+      ...(!name ? { nameFromEmail: true } : {}),
+    };
+    this.state.participants.push(person);
+    this.#changed();
+    return person;
+  }
+
   playerView(participantId) {
     const person = this.state.participants.find((p) => p.id === participantId);
     if (!person) return null;
-    const current = activeMarket(this.state);
-    const markets = this.state.markets.filter((market) => market.kind === 'game' && (market === current || market.bets.some((bet) => bet.participantId === participantId)));
+    const active = this.state.markets.filter(isActiveMarket).reverse();
+    const history = this.state.markets.filter((market) => !isActiveMarket(market) && market.bets.some((bet) => bet.participantId === participantId)).slice(-20).reverse();
     return {
       name: person.name,
       points: totalPoints(person),
-      markets: markets.slice(-20).reverse().map((market) => {
+      markets: [...active, ...history].map((market) => {
         const ticket = market.bets.find((bet) => bet.participantId === participantId);
         const summary = marketSummary(market);
         return { ...summary, ticket: ticket ? { optionId: ticket.optionId, stake: ticket.stake, payout: ticket.payout } : null };
@@ -454,8 +508,8 @@ export class Store extends EventEmitter {
 
   placeBet(participantId, { marketId, optionId: choice, stake } = {}) {
     const person = this.state.participants.find((p) => p.id === participantId);
-    const market = activeMarket(this.state);
-    if (!person || !market || market.kind !== 'game' || market.id !== marketId || market.status !== 'open') throw new CmdError('La apuesta está cerrada.');
+    const market = this.state.markets.find((entry) => entry.id === marketId);
+    if (!person || !market || market.status !== 'open') throw new CmdError('La apuesta está cerrada.');
     if (!market.options.some((option) => option.id === choice)) throw new CmdError('Elige un candidato de la apuesta.');
     if (!Number.isSafeInteger(stake) || stake < 1 || stake > totalPoints(person)) throw new CmdError('Ingresa una cantidad entera dentro de tu saldo.');
     if (market.bets.some((bet) => bet.participantId === participantId)) throw new CmdError('Ya tienes una apuesta en esta ronda.');
@@ -529,7 +583,7 @@ export class Store extends EventEmitter {
     if (!entries.length) return;
     const last = entries.at(-1);
     const savedMarket = entries.findLast((entry) => entry.restoreMarket)?.restoreMarket;
-    const currentMarket = activeMarket(this.state);
+    const currentMarket = savedMarket && activeMarket(this.state, savedMarket.kind);
     if (savedMarket?.status === 'locked' && currentMarket && currentMarket.id !== savedMarket.id) {
       throw new CmdError('Liquida o cancela la apuesta actual antes de deshacer este cierre.');
     }
@@ -892,7 +946,7 @@ const COMMANDS = {
     const d = this.state.draw;
     if (!d || d.phase === 'result') throw new CmdError('Primero sortea un juego.');
     if (d.game.format === 'open') throw new CmdError('Las actividades abiertas no sortean jugadores.');
-    if (activeMarket(this.state)?.targetId === d.roundId) throw new CmdError('Cancela la apuesta antes de volver a sortear.');
+    if (activeMarket(this.state, 'game', d.roundId)) throw new CmdError('Cancela la apuesta antes de volver a sortear.');
     const asked = tie === true || DUEL_KINDS.includes(duel);
     const { players, tie: found } = pickDraw(this.state.participants, d.game, {
       avoidPlayed: this.state.settings.avoidRepeatPlayers,
@@ -1061,8 +1115,8 @@ const COMMANDS = {
       });
     }
     this.state.log.at(-1).restorePlayed = restorePlayed;
-    const market = activeMarket(this.state);
-    if (market?.kind === 'game' && market.targetId === d.roundId) {
+    const market = activeMarket(this.state, 'game', d.roundId);
+    if (market) {
       const saved = { ...structuredClone(market), status: 'locked' };
       this.state.log.at(-1).restoreMarket = saved;
       const winners = first.participantIds.map((id) => optionId(id, first.team));
@@ -1139,7 +1193,7 @@ const COMMANDS = {
   'song.play'({ track } = {}) {
     const song = this.state.song;
     if (track !== undefined && track !== null) {
-      if (!libraryOf(this).some((t) => t.name === track)) throw new CmdError('Esa canción no está en la carpeta musica-fondo.');
+      if (!libraryOf(this).some((t) => t.name === track)) throw new CmdError('Esa canción no está en la biblioteca.');
       startSong(this, { first: track });
       return;
     }
@@ -1148,7 +1202,7 @@ const COMMANDS = {
       Object.assign(song, { status: 'playing', at: this.now(), seq: song.seq + 1 });
       return;
     }
-    if (!startSong(this, { avoid: song.track })) throw new CmdError('La carpeta musica-fondo no tiene canciones.');
+    if (!startSong(this, { avoid: song.track })) throw new CmdError('La biblioteca no tiene canciones.');
   },
 
   'song.pause'() {
@@ -1186,7 +1240,7 @@ const COMMANDS = {
   'song.change'({ track } = {}) {
     const song = this.state.song;
     if (track !== undefined && track !== null) {
-      if (!libraryOf(this).some((t) => t.name === track)) throw new CmdError('Esa canción no está en la carpeta musica-fondo.');
+      if (!libraryOf(this).some((t) => t.name === track)) throw new CmdError('Esa canción no está en la biblioteca.');
       startSong(this, { first: track });
       return;
     }
@@ -1247,18 +1301,30 @@ const COMMANDS = {
     if (!Array.isArray(items)) throw new CmdError('Premios no válidos.');
     if (items.length > LIMITS.prizes) throw new CmdError(`Máximo ${LIMITS.prizes} premios.`);
     const old = new Map(this.state.prizes.map((p) => [p.id, p]));
+    let nextId = this.state.nextId;
     const next = items
       .map((it) => ({
-        id: Number.isInteger(it.id) ? it.id : this.state.nextId++,
+        id: Number.isInteger(it.id) ? it.id : nextId++,
         title: str(it.title, 60),
         winner: str(it.winner, 60),
         runnerUp: it.runnerUp === undefined ? old.get(it.id)?.runnerUp ?? '' : str(it.runnerUp, 60),
         winnerImage: old.get(it.id)?.winnerImage ?? null,
         runnerUpImage: old.get(it.id)?.runnerUpImage ?? null,
+        winnerSticker: old.get(it.id)?.winnerSticker,
+        runnerUpSticker: old.get(it.id)?.runnerUpSticker,
         revealed: old.get(it.id)?.revealed ?? false,
         revealedAt: old.get(it.id)?.revealedAt,
+        announced: old.get(it.id)?.announced,
       }))
       .filter((it) => it.title);
+    for (const market of this.state.markets.filter((m) => m.kind === 'prize' && isActiveMarket(m))) {
+      const before = old.get(market.targetId);
+      const after = next.find((p) => p.id === market.targetId);
+      if (!before || !after || before.title !== after.title || before.winner !== after.winner || before.runnerUp !== after.runnerUp) {
+        throw new CmdError('Cancela o liquida la apuesta de la categoría antes de cambiarla.');
+      }
+    }
+    this.state.nextId = nextId;
     this.state.prizes = next;
     const selected = next.find((prize) => prize.id === this.state.selectedPrizeId);
     if (!selected) {
@@ -1286,10 +1352,15 @@ const COMMANDS = {
     if (!p || p.id !== id) throw new CmdError('Selecciona la categoría que quieres revelar.');
     if (revealed && !p.winner) throw new CmdError('Ese premio no tiene ganador escrito todavía.');
     if (revealed === true) {
-      if (!p.revealed) this.state.prizeRevealAt ??= this.now() + PRIZE_TIMING.roll;
+      if (!p.revealed) {
+        this.state.prizeRevealAt ??= this.now() + PRIZE_TIMING.roll;
+        const market = activeMarket(this.state, 'prize', id);
+        if (market) market.status = 'locked';
+      }
     } else {
       delete this.state.prizeRevealAt;
       delete p.revealedAt;
+      if (p.revealed) p.announced = true;
       p.revealed = false;
     }
     this.state.scene = 'premios';
@@ -1298,16 +1369,41 @@ const COMMANDS = {
   'prizes.photo'({ id, position, key }) {
     const prize = this.state.prizes.find((item) => item.id === id);
     if (!prize) throw new CmdError('Premio no encontrado.');
-    if (!['winner', 'runnerUp'].includes(position) || !/^[a-f0-9]{64}\.(png|jpg|webp)$/.test(key)) {
-      throw new CmdError('Foto no válida.');
+    if (!Object.hasOwn(PRIZE_MEDIA_FIELDS, position) || !/^[a-f0-9]{64}\.(png|jpg|webp|gif)$/.test(key)) {
+      throw new CmdError('Imagen no válida.');
     }
-    prize[position + 'Image'] = key;
+    prize[PRIZE_MEDIA_FIELDS[position]] = key;
     this.flush();
   },
 
-  'bets.open'({ kind }) {
-    if (kind !== 'game') throw new CmdError('Las apuestas se abren en Actividades.');
-    if (activeMarket(this.state)) throw new CmdError('Ya hay una apuesta en curso.');
+  'prizes.sticker.remove'({ id, position }) {
+    const prize = this.state.prizes.find((item) => item.id === id);
+    if (!prize || !['winnerSticker', 'runnerUpSticker'].includes(position)) throw new CmdError('Sticker no válido.');
+    delete prize[position];
+  },
+
+  'bets.open'({ kind, targetId }) {
+    if (kind === 'prize') {
+      const prize = this.state.prizes.find((p) => p.id === targetId);
+      if (!prize || !prizeBetEligible(prize.title)) throw new CmdError('Esta categoría no admite apuestas.');
+      if (prize.revealed || prize.announced || (this.state.selectedPrizeId === prize.id && this.state.prizeRevealAt)) {
+        throw new CmdError('La revelación de esta categoría ya empezó.');
+      }
+      if (activeMarket(this.state, 'prize', targetId)) throw new CmdError('Ya hay una apuesta para esta categoría.');
+      if (!prize.winner || !prize.runnerUp || prize.winner.toLowerCase() === prize.runnerUp.toLowerCase()) {
+        throw new CmdError('Guarda dos finalistas distintos antes de abrir las apuestas.');
+      }
+      const winningIndex = this.rng(2);
+      const names = winningIndex === 0 ? [prize.winner, prize.runnerUp] : [prize.runnerUp, prize.winner];
+      const options = names.map((label, index) => ({ id: `f${index + 1}`, label }));
+      this.state.markets.push({
+        id: this.state.nextId++, kind, targetId, title: prize.title, options,
+        prizeWinnerOption: options[winningIndex].id, status: 'open', bets: [],
+      });
+      return;
+    }
+    if (kind !== 'game') throw new CmdError('Tipo de apuesta no válido.');
+    if (activeMarket(this.state, 'game')) throw new CmdError('Ya hay una apuesta de actividad en curso.');
     const draw = this.state.draw;
     if (!draw || !['fighting', 'published'].includes(draw.phase)) throw new CmdError('Primero confirma los participantes o publica la actividad.');
     const options = gameOptions(draw, this.state.participants);
@@ -1316,14 +1412,14 @@ const COMMANDS = {
   },
 
   'bets.lock'({ id }) {
-    const market = activeMarket(this.state);
-    if (!market || market.id !== id || market.status !== 'open') throw new CmdError('La apuesta ya está cerrada.');
+    const market = this.state.markets.find((entry) => entry.id === id);
+    if (!market || market.status !== 'open') throw new CmdError('La apuesta ya está cerrada.');
     market.status = 'locked';
   },
 
   'bets.cancel'({ id }) {
-    const market = activeMarket(this.state);
-    if (!market || market.id !== id) throw new CmdError('La apuesta ya terminó.');
+    const market = this.state.markets.find((entry) => entry.id === id);
+    if (!market || !isActiveMarket(market)) throw new CmdError('La apuesta ya terminó.');
     finishMarket(this.state, market);
   },
 };

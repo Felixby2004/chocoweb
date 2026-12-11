@@ -1,9 +1,10 @@
 import { CmdError, Store } from './store.js';
 
-export const PHOTO_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
-export const PHOTO_KEY = /^[a-f0-9]{64}\.(png|jpg|webp)$/;
+export const PHOTO_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+export const PHOTO_KEY = /^[a-f0-9]{64}\.(png|jpg|webp|gif)$/;
 export const PHOTO_LIMIT = 8 * 1024 * 1024;
 const BUCKET = 'chocoweb-premios';
+export const MUSIC_BUCKET = 'chocoweb-musica';
 
 export function createSupabase({ url, key, fetcher = fetch } = {}) {
   const token = key?.trim();
@@ -61,7 +62,7 @@ export function createSupabase({ url, key, fetcher = fetch } = {}) {
   const table = '/rest/v1/chocoweb_state';
   const pathFor = (params) => table + '?' + new URLSearchParams(params);
   const rpc = async (name, body) => (await request('/rest/v1/rpc/' + name, { method: 'POST', body })).json();
-  const objectPath = (photo) => BUCKET + '/' + encodeURIComponent(photo);
+  const objectPath = (key, bucket) => bucket + '/' + encodeURIComponent(key);
 
   async function read(knownVersion) {
     const params = { id: 'eq.1', select: 'version,data' };
@@ -102,21 +103,21 @@ export function createSupabase({ url, key, fetcher = fetch } = {}) {
     origin, read, save, insert,
     heartbeat: (client, role) => rpc('chocoweb_heartbeat', { p_client: client, p_role: role }),
     loginHit: (fingerprint, clear = false) => rpc('chocoweb_login_hit', { p_fingerprint: fingerprint, p_clear: clear }),
-    async uploadUrl(photo) {
-      const response = await request('/storage/v1/object/upload/sign/' + objectPath(photo), { method: 'POST', body: {} });
+    async uploadUrl(photo, bucket = BUCKET) {
+      const response = await request('/storage/v1/object/upload/sign/' + objectPath(photo, bucket), { method: 'POST', body: {} });
       return signedUrl((await response.json()).url);
     },
-    download: (photo, range) => request('/storage/v1/object/authenticated/' + objectPath(photo), {
+    download: (photo, range, bucket = BUCKET) => request('/storage/v1/object/authenticated/' + objectPath(photo, bucket), {
       headers: range ? { Range: range } : {}, allowMissing: true,
     }),
-    async photoUrl(photo) {
-      const response = await request('/storage/v1/object/sign/' + objectPath(photo), {
-        method: 'POST', body: { expiresIn: 600 }, allowMissing: true,
+    async photoUrl(photo, bucket = BUCKET, expiresIn = 600) {
+      const response = await request('/storage/v1/object/sign/' + objectPath(photo, bucket), {
+        method: 'POST', body: { expiresIn }, allowMissing: true,
       });
       return response ? signedUrl((await response.json()).signedURL) : null;
     },
     upload: async (photo, bytes, mime) => {
-      await request('/storage/v1/object/' + objectPath(photo), {
+      await request('/storage/v1/object/' + objectPath(photo, BUCKET), {
         method: 'POST', body: bytes, headers: { 'Content-Type': mime, 'x-upsert': 'false' },
       });
     },

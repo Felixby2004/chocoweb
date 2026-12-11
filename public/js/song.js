@@ -18,6 +18,8 @@
 export const SONG_DIR = '/musica-fondo/';
 export const SONG_LIST = SONG_DIR + 'lista.json';
 export const SONG_EXTENSIONS = ['.mp3', '.ogg', '.oga', '.opus', '.m4a', '.aac', '.wav', '.flac', '.webm'];
+export const SONG_UPLOAD_TYPES = { mp3: 'audio/mpeg', ogg: 'audio/ogg', m4a: 'audio/mp4', wav: 'audio/wav' };
+export const SONG_UPLOAD_LIMIT = 50 * 1024 * 1024;
 export const SONG_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 export const SONG_RATE = { min: 0.5, max: 2 };
 export const SONG_STATUSES = ['stopped', 'playing', 'paused'];

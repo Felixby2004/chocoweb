@@ -6,11 +6,12 @@ import { dirname, join, resolve } from 'node:path';
 import express from 'express';
 import { WebSocketServer } from 'ws';
 import { Store, CmdError } from './store.js';
-import { createCloudStore, PHOTO_TYPES, PHOTO_LIMIT, PHOTO_KEY } from './supabase.js';
+import { createCloudStore, MUSIC_BUCKET, PHOTO_TYPES, PHOTO_LIMIT, PHOTO_KEY } from './supabase.js';
 import { COOKIE, createAuth, createLimiter, parseCookies } from './auth.js';
 import { createPlayerAuth, GOOGLE_FLOW_COOKIE, googleRedirect, PLAYER_COOKIE, PLAYER_TTL } from './player-auth.js';
-import { normalizeEmail } from './bets.js';
-import { MUSIC_DIR, listTracks } from './music.js';
+import { MUSIC_DIR, listTracks, trackHeader, uniqueTrackName, uploadTrackName } from './music.js';
+import { SONG_SEEK_MAX, SONG_UPLOAD_LIMIT, SONG_UPLOAD_TYPES } from '../public/js/song.js';
+import { PRIZE_MEDIA_FIELDS } from '../public/js/prize-display.js';
 import { loadEnv } from './env.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,7 +20,7 @@ const pub = join(root, 'public');
 export function createApp({ password, dataDir, secret, store: injected, trustProxy = false, playerOAuth = {}, supabase, musicDir = MUSIC_DIR } = {}) {
   const cloud = supabase ? createCloudStore(supabase) : null;
   if (cloud && !secret) throw new Error('Configura SESSION_SECRET para usar Supabase.');
-  const store = cloud ? null : injected ?? new Store({ dir: dataDir });
+  const store = cloud ? null : injected ?? new Store({ dir: dataDir, library: () => listTracks(musicDir) });
   const access = cloud?.access ?? (async (select) => ({ value: select(store) }));
   const auth = createAuth({ password, secret });
   const playerAuth = createPlayerAuth({ secret: secret || password, ...playerOAuth });
@@ -41,7 +42,7 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'same-origin',
       'Content-Security-Policy':
-        `default-src 'self'; connect-src 'self' ws: wss:${supabase ? ' ' + supabase.origin : ''}; img-src 'self' data:${supabase ? ' ' + supabase.origin : ''}; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'`,
+        `default-src 'self'; connect-src 'self' ws: wss:${supabase ? ' ' + supabase.origin : ''}; img-src 'self' data:${supabase ? ' ' + supabase.origin : ''}; media-src 'self' blob:${supabase ? ' ' + supabase.origin : ''}; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'`,
     });
     next();
   });
@@ -54,9 +55,23 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
   app.use('/js', express.static(join(pub, 'js'), asset));
   app.use('/fonts', express.static(join(pub, 'fonts'), { ...asset, maxAge: '7d' }));
   app.use('/control/assets', requireAuth, express.static(join(pub, 'control', 'assets'), asset));
-  // Canciones de fondo (públicas, igual que /pantalla). La lista se lee de la carpeta en cada pedido.
-  app.get('/musica-fondo/lista.json', (_req, res) => res.set('Cache-Control', 'no-cache').json({ tracks: listTracks(musicDir) }));
+  app.get('/musica-fondo/lista.json', async (_req, res) => {
+    const bundled = listTracks(musicDir, { hash: Boolean(cloud) });
+    const uploaded = cloud ? (await access((active) => active.state.uploadedTracks ?? [])).value : [];
+    const tracks = [...bundled, ...uploaded.map(({ key, ...track }) => track)].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    res.set('Cache-Control', 'no-cache').json({ tracks });
+  });
   app.use('/musica-fondo', express.static(musicDir, { ...asset, acceptRanges: true }));
+  if (cloud) {
+    app.get('/musica-fondo/:name', async (req, res) => {
+      const { name } = req.params;
+      if (!/^[a-z0-9_]{1,120}\.(mp3|ogg|m4a|wav)$/i.test(name)) return res.sendStatus(404);
+      const { value: track } = await access((active) => active.state.uploadedTracks?.find((entry) => entry.name === name));
+      const url = track && await supabase.photoUrl(track.key, MUSIC_BUCKET, 3600);
+      if (!url) return res.sendStatus(404);
+      return res.set('Cache-Control', 'no-store').redirect(url);
+    });
+  }
 
   app.get('/', (req, res) => res.redirect('/pantalla'));
   app.get('/pantalla', (req, res) => page(res, 'pantalla.html'));
@@ -67,15 +82,59 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
 
   const playerCookie = (req) => ({ httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/jugador' });
   const identityFor = (req) => playerAuth.session(parseCookies(req.headers.cookie)[PLAYER_COOKIE]);
-  // Quien inicia sesión ya existe: la lista inicial lo trajo con su correo UNITRU. Aquí solo se le busca por ese correo.
-  const findPlayer = (active, identity) => {
-    const email = normalizeEmail(identity?.email);
-    return email ? active.state.participants.find((person) => normalizeEmail(person.email) === email) : undefined;
-  };
   const sameSitePost = (req, res, next) => {
     if (req.get('origin') !== `${req.protocol}://${req.get('host')}`) return res.status(403).json({ error: 'Origen no válido.' });
     next();
   };
+
+  const musicUpload = '/control/musica/subir';
+  const audioBody = express.raw({ type: Object.values(SONG_UPLOAD_TYPES), limit: SONG_UPLOAD_LIMIT });
+  if (cloud) {
+    const signTrack = (nonce, name, size) => createHmac('sha256', secret).update(`audio:${nonce}:${name}:${size}`).digest('hex').slice(0, 32);
+    app.post(musicUpload + '/preparar', requireAuth, sameSitePost, express.json({ limit: '2kb' }), async (req, res) => {
+      const { name, size, extension } = checkTrackUpload(req.body);
+      const nonce = randomBytes(16).toString('hex');
+      const key = nonce + signTrack(nonce, name, size) + '.' + extension;
+      return res.json({ key, url: await supabase.uploadUrl(key, MUSIC_BUCKET), type: SONG_UPLOAD_TYPES[extension] });
+    });
+    app.post(musicUpload + '/confirmar', requireAuth, sameSitePost, express.json({ limit: '2kb' }), async (req, res) => {
+      const { name, size, extension } = checkTrackUpload(req.body);
+      const { key, duration } = req.body;
+      if (typeof key !== 'string' || !/^[a-f0-9]{64}\.(mp3|ogg|m4a|wav)$/.test(key) || !key.endsWith('.' + extension)) {
+        throw new CmdError('Archivo de audio no válido.');
+      }
+      if (!timingSafeEqual(Buffer.from(signTrack(key.slice(0, 32), name, size)), Buffer.from(key.slice(32, 64)))) {
+        throw new CmdError('La subida no corresponde a este archivo.');
+      }
+      const uploaded = await supabase.download(key, 'bytes=0-31', MUSIC_BUCKET);
+      if (!uploaded) throw new CmdError('No se encontró el archivo subido.');
+      const actualSize = Number(uploaded.headers.get('content-range')?.split('/').at(-1)
+        ?? (uploaded.status === 200 ? uploaded.headers.get('content-length') : NaN));
+      const header = [];
+      let read = 0;
+      for await (const chunk of uploaded.body ?? []) {
+        const part = chunk.subarray(0, 32 - read);
+        header.push(part);
+        read += part.length;
+        if (read >= 32) break;
+      }
+      if (actualSize !== size || !trackHeader(Buffer.concat(header), extension)) {
+        throw new CmdError('El archivo subido no es un audio válido.');
+      }
+      const length = Number.isFinite(duration) && duration > 0 && duration <= SONG_SEEK_MAX ? duration : null;
+      const { value } = await access((active) => active.addUploadedTrack({ name, bytes: size, duration: length, key }), { write: true });
+      return res.json({ name: value.name });
+    });
+  } else {
+    app.post(musicUpload, requireAuth, sameSitePost, audioBody, (req, res) => {
+      const { name, extension } = checkTrackUpload({ name: req.query.nombre, size: req.body?.length });
+      if (!Buffer.isBuffer(req.body) || !trackHeader(req.body, extension)) throw new CmdError('El archivo subido no es un audio válido.');
+      const saved = uniqueTrackName(name, listTracks(musicDir));
+      mkdirSync(musicDir, { recursive: true });
+      writeFileSync(join(musicDir, saved), req.body, { flag: 'wx' });
+      return res.status(201).json({ name: saved });
+    });
+  }
   app.use('/jugador', (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
@@ -116,23 +175,27 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
   app.get('/jugador/estado', async (req, res) => {
     const identity = identityFor(req);
     const knownVersion = readVersion(req.query.version);
-    const reading = await access((active) => {
+    const select = (active, register = false) => {
       const { noel, theme, nightFrom, nightTo } = active.state.settings;
       const look = { noel, theme, nightFrom, nightTo, tz: active.state.event.tz, now: Date.now() };
       if (!identity?.sub) return { authenticated: false, google: playerAuth.enabled, look };
-      const person = findPlayer(active, identity);
-      if (!person) return { authenticated: true, unlisted: true, email: normalizeEmail(identity.email), look };
+      const person = register ? active.registerInstitutionalPlayer(identity) : active.institutionalPlayer(identity);
+      if (!register && (!person?.googleSub || (person.nameFromEmail && identity.name))) return null;
       const player = active.playerView(person.id);
       if (req.query.vista === 'apuestas') return { authenticated: true, ...player, look };
       return {
         authenticated: true, name: player.name, points: player.points, look,
         hasBets: player.markets.some((market) => market.status === 'open' || market.status === 'locked'),
       };
-    }, { knownVersion: identity?.sub ? knownVersion : undefined }).catch((error) => {
+    };
+    let reading = await access(select, { knownVersion: identity?.sub ? knownVersion : undefined }).catch((error) => {
       if (!cloud || identity) throw error;
       console.error('[chocoweb]', error.message);
       return { value: { authenticated: false, google: playerAuth.enabled, unavailable: true } };
     });
+    if (reading && reading.value === null) {
+      reading = await access((active) => select(active, true), { write: true });
+    }
     if (!reading) return res.set('X-Chocoweb-Time', String(Date.now())).sendStatus(204);
     if (reading.version !== undefined) res.set('X-Chocoweb-Version', String(reading.version));
     return res.json(reading.value);
@@ -140,7 +203,7 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
   app.post('/jugador/apuesta', sameSitePost, express.json({ limit: '2kb' }), async (req, res) => {
     const identity = identityFor(req);
     const { value } = await access((active) => {
-      const person = findPlayer(active, identity);
+      const person = active.institutionalPlayer(identity);
       return person ? active.placeBet(person.id, req.body) : null;
     }, { write: Boolean(identity?.sub) });
     if (!value) return res.status(401).json({ error: 'Vuelve a iniciar sesión con Google.' });
@@ -183,9 +246,9 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
       const id = Number(req.params.id);
       const { position } = req.params;
       const { type, size } = req.body ?? {};
-      const extension = Object.hasOwn(PHOTO_TYPES, type) ? PHOTO_TYPES[type] : null;
-      if (!extension || !Number.isInteger(size) || size < 16 || size > PHOTO_LIMIT) throw new CmdError('Elige una foto PNG, JPG o WebP de hasta 8 MB.');
       checkPhotoPosition(position);
+      const extension = prizeMediaType(position, type) ? PHOTO_TYPES[type] : null;
+      if (!extension || !Number.isInteger(size) || size < 16 || size > PHOTO_LIMIT) throw new CmdError('Usa una foto o un sticker en uno de los formatos indicados, hasta 8 MB.');
       const { value: exists } = await access((active) => active.state.prizes.some((prize) => prize.id === id));
       if (!exists) throw new CmdError('Categoría no encontrada.');
       const nonce = randomBytes(16).toString('hex');
@@ -197,13 +260,14 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
       const { position } = req.params;
       const { key } = req.body ?? {};
       checkPhotoPosition(position);
-      if (typeof key !== 'string' || !PHOTO_KEY.test(key)) throw new CmdError('Foto no válida.');
+      if (typeof key !== 'string' || !PHOTO_KEY.test(key)) throw new CmdError('Imagen no válida.');
       const [hex, extension] = key.split('.');
       const signature = ticket(id, position, hex.slice(0, 32), extension);
-      if (!timingSafeEqual(Buffer.from(signature), Buffer.from(hex.slice(32)))) throw new CmdError('Foto no válida para este puesto.');
+      if (!timingSafeEqual(Buffer.from(signature), Buffer.from(hex.slice(32)))) throw new CmdError('Imagen no válida para este puesto.');
       const uploaded = await supabase.download(key, 'bytes=0-31');
-      if (!uploaded || photoFormat(Buffer.from(await uploaded.arrayBuffer()))?.extension !== extension) {
-        throw new CmdError('El archivo subido no es una foto válida.');
+      const format = uploaded && photoFormat(Buffer.from(await uploaded.arrayBuffer()));
+      if (!format || format.extension !== extension || !prizeMediaType(position, format.type)) {
+        throw new CmdError('El archivo subido no es una imagen válida.');
       }
       await access((active) => active.apply('prizes.photo', { id, position, key }), { write: true });
       return res.json({ key });
@@ -212,10 +276,11 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
       const { key } = req.params;
       if (!PHOTO_KEY.test(key)) return res.sendStatus(404);
       const { value: readable } = await access((active) => isAuthed(req)
-        ? active.state.prizes.some((prize) => [prize.winnerImage, prize.runnerUpImage].includes(key))
+        ? active.state.prizes.some((prize) => Object.values(PRIZE_MEDIA_FIELDS).some((field) => prize[field] === key))
         : active.view().prizes.some(({ display }) => {
           const url = '/premios/imagen/' + key;
-          return display?.image === url || display?.contenders?.some((contender) => contender.image === url);
+          const includes = (media) => media.image === url || media.sticker === url;
+          return display && (includes(display) || display.contenders?.some(includes));
         }));
       if (!readable) return res.sendStatus(404);
       const url = await supabase.photoUrl(key);
@@ -228,14 +293,14 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
 
   if (prizeDir) {
     app.get('/premios/imagen/:key', (req, res) => {
-      if (!/^[a-f0-9]{64}\.(png|jpg|webp)$/.test(req.params.key)) return res.sendStatus(404);
+      if (!PHOTO_KEY.test(req.params.key)) return res.sendStatus(404);
       res.sendFile(join(prizeDir, req.params.key), { maxAge: '7d', immutable: true });
     });
   }
-  const photoBody = express.raw({ type: ['image/png', 'image/jpeg', 'image/webp'], limit: '8mb' });
+  const photoBody = express.raw({ type: Object.keys(PHOTO_TYPES), limit: PHOTO_LIMIT });
   app.post('/control/premios/:id/foto/:position', requireAuth, sameSitePost, (req, res, next) => {
     photoBody(req, res, (error) => {
-      if (error?.status === 413) return res.status(413).json({ error: 'La foto supera 8 MB.' });
+      if (error?.status === 413) return res.status(413).json({ error: 'La imagen supera 8 MB.' });
       next(error);
     });
   }, (req, res) => {
@@ -243,11 +308,13 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
     const id = Number(req.params.id);
     const { position } = req.params;
     if (!store.state.prizes.some((prize) => prize.id === id)) return res.status(404).json({ error: 'Categoría no encontrada.' });
-    if (!['winner', 'runnerUp'].includes(position)) return res.status(400).json({ error: 'Puesto no válido.' });
+    checkPhotoPosition(position);
     const bytes = req.body;
-    const mimetype = req.is(['image/png', 'image/jpeg', 'image/webp']);
+    const mimetype = req.is(Object.keys(PHOTO_TYPES));
     const format = photoFormat(bytes);
-    if (!format || format.type !== mimetype) return res.status(415).json({ error: 'Elige una foto PNG, JPG o WebP válida.' });
+    if (!format || format.type !== mimetype || !prizeMediaType(position, mimetype)) {
+      return res.status(415).json({ error: 'Elige una imagen en uno de los formatos indicados.' });
+    }
     const key = createHash('sha256').update(bytes).digest('hex') + '.' + format.extension;
     mkdirSync(prizeDir, { recursive: true });
     try {
@@ -301,13 +368,25 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
   return { app, store, auth, isAuthed };
 }
 
+function checkTrackUpload({ name: filename, size } = {}) {
+  const name = uploadTrackName(filename);
+  if (!name || !Number.isInteger(size) || size < 16 || size > SONG_UPLOAD_LIMIT) {
+    throw new CmdError('Elige un archivo MP3, OGG, M4A o WAV de hasta 50 MB.');
+  }
+  return { name, size, extension: name.split('.').at(-1) };
+}
+
 function readVersion(value) {
   if (typeof value !== 'string' || !/^\d{1,15}$/.test(value)) return undefined;
   return Number(value);
 }
 
 function checkPhotoPosition(position) {
-  if (!['winner', 'runnerUp'].includes(position)) throw new CmdError('Puesto no válido.');
+  if (!Object.hasOwn(PRIZE_MEDIA_FIELDS, position)) throw new CmdError('Puesto no válido.');
+}
+
+function prizeMediaType(position, type) {
+  return Object.hasOwn(PHOTO_TYPES, type) && (position.endsWith('Sticker') ? type !== 'image/jpeg' : type !== 'image/gif');
 }
 
 function photoFormat(bytes) {
@@ -321,6 +400,7 @@ function photoFormat(bytes) {
   if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') {
     return { type: 'image/webp', extension: 'webp' };
   }
+  if (['GIF87a', 'GIF89a'].includes(bytes.toString('ascii', 0, 6))) return { type: 'image/gif', extension: 'gif' };
   return null;
 }
 

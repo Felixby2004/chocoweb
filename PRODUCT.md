@@ -42,13 +42,15 @@ Confirmado:
 - Sorteo: el servidor elige la actividad y `/pantalla` centra su tarjeta en un carrusel horizontal; después giran hacia abajo las ruletas de jugadores. Un jugador no puede repetirse dentro de la misma partida.
 - Desempate: con un 10 % de probabilidad por sorteo de jugadores (y solo si hay más presentes que puestos) un puesto queda entre dos participantes; el servidor elige el ganador y el tipo de duelo. El duelo se muestra a pantalla completa cuando todas las ruletas se han detenido. Quien pierde no entra a la partida. El operador puede apagar los desempates o forzar uno desde `/control`.
 - Leaderboard individual con historial, ajustes manuales y deshacer. Los tres primeros puestos de cada actividad suman 100, 50 y 25 puntos, respectivamente. En equipos cada integrante recibe el puntaje completo del puesto. Después de la victoria, el servidor transmite el Top 5 individual al proyector y a la vista previa.
-- `/jugador` ofrece el acceso con Google desde la primera carga y requiere una cuenta de Google Workspace `@unitru.edu.pe`. En el primer ingreso, el jugador guarda sus nombres y apellidos. Conserva ese nombre y sus puntos al volver. El saldo empieza en 1.000 y enlaza a las apuestas de actividades, que muestran la ronda en curso y las apuestas anteriores del jugador.
-- Premios Sistemas conserva las 37 categorías iniciales, ganadores y segundos puestos. Desde el panel se pueden subir dos fotos por categoría. Al elegirla, se proyectan ambas fotos con sus nombres, en orden aleatorio y sin indicar los puestos. El botón superior inicia el redoble sincronizado y revela la foto y el nombre del ganador.
+- `/jugador` requiere una cuenta de Google Workspace `@unitru.edu.pe`. El servidor toma el nombre del perfil y crea la cuenta o la vincula con el participante precargado. Cada cuenta empieza con 1.000 puntos. La vista muestra rondas de actividades y premios, además de las apuestas anteriores del jugador.
+- Premios Sistemas conserva las 37 categorías iniciales, ganadores y segundos puestos. Desde el panel se puede subir una foto y un sticker opcional por finalista. Al elegir la categoría, se proyectan ambas composiciones con sus nombres, en orden aleatorio. El botón superior inicia el redoble sincronizado y revela al ganador.
+- El operador puede abrir apuestas para las actividades y las diez categorías indicadas para el evento. Las rondas de premios se cierran al iniciar su redoble y se liquidan al revelar el resultado.
+- El operador sube la música de fondo desde `/control`. En Vercel, Supabase Storage conserva los archivos y permite volver a usarlos después de otro despliegue.
 - Interfaz en español.
 
 Sin definir (no inventar):
-- Una mecánica adicional de entrega para los «Premios Sistemas». Las apuestas pertenecen a las actividades.
-- Fecha y hora del inicio e itinerario, a cargo del operador. La lista de participantes la entrega el organizador con sus correos @unitru.edu.pe y el operador la carga en `/control`; Google solo inicia sesión en quien ya está. Se conserva el catálogo de actividades. Las canciones de fondo las pone el organizador en `public/musica-fondo/`; una vez que suena una, la música sigue sola, cambiando al azar con un fundido de 2 segundos, y al terminar una actividad solo baja de volumen.
+- Una mecánica adicional de entrega para los «Premios Sistemas».
+- Fecha y hora del inicio e itinerario, a cargo del operador. El operador puede precargar la lista de participantes y se conserva el catálogo de actividades.
 - Si quien ya jugó puede salir en otros juegos. Por defecto sí puede, con una opción para excluirlo.
 - Qué referencia exacta quiso el usuario con «el combate de pureya entre números cuando quedaban empatados». Se interpretó como un desempate entre dos candidatos resuelto con un duelo corto y animado; si era otra mecánica, se ajusta.
 

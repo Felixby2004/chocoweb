@@ -4,12 +4,16 @@ import { normalizeEmail, UNITRU_DOMAIN, unitruEmail } from './bets.js';
 const AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
 const KEYS = 'https://www.googleapis.com/oauth2/v3/certs';
+const USERINFO = 'https://openidconnect.googleapis.com/v1/userinfo';
 const LOGIN_MS = 10 * 60_000;
 export const PLAYER_TTL = 12 * 3600_000;
 export const PLAYER_COOKIE = 'chocoweb_player';
 export const GOOGLE_FLOW_COOKIE = 'chocoweb_google_flow';
 const random = () => randomBytes(32).toString('base64url');
 const decode = (value) => JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
+const profileName = ({ name, given_name, family_name }) =>
+  typeof name === 'string' && name.trim() ? name.trim()
+    : [given_name, family_name].filter((part) => typeof part === 'string' && part.trim()).join(' ').trim();
 
 // La dirección de retorno que se le manda a Google: `GOOGLE_REDIRECT_URI` si está, si no `/jugador/google/retorno` sobre
 // `PUBLIC_URL`, y si tampoco, sobre `http://localhost:<puerto>`. Google la compara letra por letra con las registradas
@@ -60,7 +64,7 @@ export function createPlayerAuth({ secret, clientId, clientSecret, redirectUri, 
       const challenge = createHash('sha256').update(flow.verifier).digest('base64url');
       const url = new URL(AUTHORIZE);
       url.search = new URLSearchParams({
-        client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'openid email',
+        client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'openid email profile',
         hd: UNITRU_DOMAIN, state: flow.state, nonce: flow.nonce, code_challenge: challenge, code_challenge_method: 'S256',
         prompt: 'select_account',
       });
@@ -79,7 +83,7 @@ export function createPlayerAuth({ secret, clientId, clientSecret, redirectUri, 
         signal: AbortSignal.timeout(8000),
       });
       if (!response.ok) return null;
-      const { id_token: token } = await response.json();
+      const { id_token: token, access_token: accessToken } = await response.json();
       if (typeof token !== 'string') return null;
       const parts = token.split('.');
       if (parts.length !== 3) return null;
@@ -94,8 +98,22 @@ export function createPlayerAuth({ secret, clientId, clientSecret, redirectUri, 
           claims.aud !== clientId || (claims.azp && claims.azp !== clientId) || !claims.sub ||
           !Number.isFinite(claims.exp) || claims.exp <= now || claims.nonce !== flow.nonce) return null;
       const email = normalizeEmail(claims.email);
-      return claims.hd === UNITRU_DOMAIN && claims.email_verified === true && unitruEmail(email) && typeof claims.sub === 'string'
-        ? { sub: claims.sub, email } : null;
+      if (claims.hd !== UNITRU_DOMAIN || claims.email_verified !== true || !unitruEmail(email) || typeof claims.sub !== 'string') return null;
+      let name = profileName(claims);
+      if (!name && typeof accessToken === 'string') {
+        try {
+          const info = await fetcher(USERINFO, {
+            headers: { Authorization: 'Bearer ' + accessToken }, signal: AbortSignal.timeout(5000),
+          });
+          if (info.ok) {
+            const profile = await info.json();
+            if (profile.sub === claims.sub) name = profileName(profile);
+          }
+        } catch {
+          // La identidad ya está verificada. Se usa el correo si falta el nombre.
+        }
+      }
+      return { sub: claims.sub, email, name: name.slice(0, 60) };
     },
     issue(identity) {
       return seal('session', identity, PLAYER_TTL);

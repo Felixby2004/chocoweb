@@ -25,6 +25,16 @@ test('al revelar aparecen la foto del ganador y su nombre', () => {
   });
 });
 
+test('cada sticker acompaña a su foto, incluso al invertir los lados o revelar un premio', () => {
+  const decorated = { ...prize, winnerSticker: 'ganador.gif', runnerUpSticker: 'finalista.webp' };
+  assert.deepEqual(prizeDisplay(decorated, 'right').contenders.map(({ sticker }) => sticker), [
+    '/premios/imagen/finalista.webp', '/premios/imagen/ganador.gif',
+  ]);
+  const result = prizeDisplay({ ...decorated, revealed: true });
+  assert.equal(result.sticker, '/premios/imagen/ganador.gif');
+  assert.equal(result.contenders, undefined);
+});
+
 test('si falta una foto se muestra la disponible y se conserva la revelación', () => {
   assert.deepEqual(
     prizeDisplay({ ...prize, runnerUpImage: null }, 'right').contenders.map(({ image }) => image),

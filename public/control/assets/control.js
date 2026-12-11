@@ -1,7 +1,7 @@
 import { connect } from '/js/socket.js';
 import { prizeImageUrl } from '/js/prize-display.js';
 import { $, $$, html, mount, dayText, split, pad2, toLocalInput, esc, activityIcon } from '/js/dom.js';
-import { SONG_FADE, SONG_LIST, SONG_LOW, SONG_RATES, formatTime, parseTime, songNow, songTitle, songUrl } from '/js/song.js';
+import { SONG_FADE, SONG_LIST, SONG_LOW, SONG_RATES, SONG_UPLOAD_LIMIT, SONG_UPLOAD_TYPES, formatTime, parseTime, songNow, songTitle, songUrl } from '/js/song.js';
 import { SCENES, SCENE_LABEL, SPIN, DUELS, DUEL_KINDS, DUEL, FIGHT_STYLES, FIGHT_STYLE_KEYS, DEFAULT_POINTS_BY_PLACE, ACTIVITY_ICONS, ACTIVITY_ICON_KEYS, normalizeActivityIcon, activityTypeKey, activityTypeLabel, hex, modeText, playersSettleMs, teamLetter, secondsUntil } from '/js/shared.js';
 
 const TABS = [
@@ -28,7 +28,7 @@ const ui = {
   transmitUntil: 0,
   filter: '',
   timer: null,
-  songs: { tracks: null, at: 0 }, // lo que hay en la carpeta musica-fondo
+  songs: { tracks: null, at: 0, uploading: false },
   lengths: new Map(), // duración de las canciones que el servidor no pudo medir, leída de sus metadatos
   scrubbing: false, // se está arrastrando la barra de tiempo
   holdUntil: 0, // hasta cuándo no se repinta el panel de música (se está moviendo una barra)
@@ -52,6 +52,9 @@ const sock = connect({
     if (!changed) {
       const pot = $('[data-pot]');
       if (pot && state.market) pot.textContent = state.market.total + ' puntos apostados';
+      const prizePot = $('[data-prize-pot]');
+      const prizeMarket = state.prizeMarkets?.find((market) => market.targetId === state.selectedPrizeId);
+      if (prizePot && prizeMarket) prizePot.textContent = prizeMarket.total + ' puntos apostados';
       if (ui.tab === 'leaderboard' && !panel.contains(document.activeElement)) renderPanel();
       return;
     }
@@ -521,49 +524,72 @@ const prizeRow = (p = {}) => html`<div class="erow erow--prize" ${p.id ? `data-i
 function prizeSelection() {
   const current = state.prizes.find((p) => p.id === state.selectedPrizeId);
   if (!current) return html`<button class="btn btn-primary" type="button" disabled>Revelar en pantalla</button>`;
-  const photo = (position, title, key) => html`<label class="field prize-photo">
-    <span>${title}</span>
-    ${key ? html`<img class="prize-photo__thumb" src="${prizeImageUrl(key)}" alt="">` : ''}
-    <input type="file" accept="image/png,image/jpeg,image/webp" data-photo="${position}" data-id="${current.id}">
-  </label>`;
+  const photo = (position, title) => {
+    const stickerPosition = position + 'Sticker';
+    const key = current[position + 'Image'];
+    const sticker = current[stickerPosition];
+    return html`<div class="prize-photo-group">
+      <label class="field prize-photo">
+        <span>Foto ${title}</span>
+        ${key ? html`<img class="prize-photo__thumb" src="${prizeImageUrl(key)}" alt="">` : ''}
+        <input type="file" accept="image/png,image/jpeg,image/webp" data-photo="${position}" data-id="${current.id}">
+      </label>
+      <label class="field prize-photo">
+        <span>Sticker ${title}</span>
+        <input type="file" accept=".png,.webp,.gif" data-photo="${stickerPosition}" data-id="${current.id}">
+      </label>
+      ${sticker ? html`<button class="btn btn-sm btn-quiet" type="button" data-act="prize-sticker-remove"
+        data-id="${current.id}" data-position="${stickerPosition}" aria-label="Quitar sticker ${title}">Quitar sticker</button>` : ''}
+    </div>`;
+  };
   const pending = Boolean(state.prizeRevealAt);
   const action = pending ? 'Cancelar revelación' : current.revealed ? 'Ocultar en pantalla' : 'Revelar en pantalla';
+  const market = state.prizeMarkets?.find((entry) => entry.targetId === current.id);
+  const betting = current.betEligible && html`<div class="toolbar">
+    ${market ? html`<span data-prize-pot>${market.total} puntos apostados</span>
+      ${market.status === 'open' ? html`<button class="btn" type="button" data-act="bet-lock" data-id="${market.id}">Cerrar apuestas</button>`
+        : html`<span>Apuestas cerradas</span>`}
+      <button class="btn" type="button" data-act="bet-cancel" data-id="${market.id}" data-confirm="Devolver las apuestas">Cancelar y devolver puntos</button>`
+    : html`<button class="btn" type="button" data-act="prize-bet-open" data-id="${current.id}" ${pending || current.revealed || current.announced || !current.winner || !current.runnerUp ? 'disabled' : ''}>Abrir apuestas</button>`}
+  </div>`;
   return html`<div class="toolbar"><strong>${current.title}</strong>
     <button class="btn btn-primary" type="button" data-act="prize-reveal" data-id="${current.id}" data-revealed="${pending || current.revealed ? 0 : 1}" ${!current.winner && !current.revealed && !pending ? 'disabled' : ''}>${action}</button>
-  </div><div class="prize-photos">
-    ${photo('winner', 'Foto del ganador', current.winnerImage)}
-    ${photo('runnerUp', 'Foto del segundo puesto', current.runnerUpImage)}
-  </div><p class="help">PNG, JPG o WebP, hasta 8 MB por foto.</p>`;
+  </div>${betting}<div class="prize-photos">
+    ${photo('winner', 'del ganador')}
+    ${photo('runnerUp', 'del segundo puesto')}
+  </div><p class="help">Fotos en PNG, JPG o WebP. Stickers en PNG, WebP o GIF. Hasta 8 MB por archivo.</p>`;
 }
 
-async function photoResponse(response) {
+async function uploadResponse(response, fallback = 'No se pudo guardar la foto.') {
   const body = await response.json().catch(() => null);
-  if (!response.ok || !body) throw new Error(body?.error ?? 'No se pudo guardar la foto.');
+  if (!response.ok || !body) throw new Error(body?.error ?? fallback);
   return body;
 }
 
-async function postPhoto(path, data) {
-  return photoResponse(await fetch(path, {
+async function postUpload(path, data, fallback) {
+  return uploadResponse(await fetch(path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
-  }));
+  }), fallback);
 }
 
 async function uploadPrizePhoto(input) {
   const file = input.files[0];
   if (!file) return;
   input.disabled = true;
+  const sticker = input.dataset.photo.endsWith('Sticker');
+  const fallback = sticker ? 'No se pudo guardar el sticker.' : 'No se pudo guardar la foto.';
   try {
     const path = `/control/premios/${input.dataset.id}/foto/${input.dataset.photo}`;
     if (document.documentElement.dataset.transporte === 'http') {
-      const { url, key } = await postPhoto(path + '/preparar', { type: file.type, size: file.size });
+      const { url, key } = await postUpload(path + '/preparar', { type: file.type, size: file.size }, fallback);
       const stored = await fetch(url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-      if (!stored.ok) throw new Error('No se pudo subir la foto a Supabase.');
-      await postPhoto(path + '/confirmar', { key });
+      if (!stored.ok) throw new Error(fallback);
+      await postUpload(path + '/confirmar', { key }, fallback);
     } else {
       const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
-      await photoResponse(response);
+      await uploadResponse(response, fallback);
     }
-    say('Foto guardada.');
+    say(sticker ? 'Sticker guardado.' : 'Foto guardada.');
   } catch (error) {
     say(error.message, true);
   } finally {
@@ -667,11 +693,12 @@ function panelDatos() {
 const SONG_WORD = { playing: 'Sonando', paused: 'En pausa', stopped: 'Detenida' };
 
 // La lista de la carpeta no viene en el estado: se pide aquí, sin tocar el audio de la sala.
-async function loadSongs() {
-  if (Date.now() - ui.songs.at < 8000) return;
+async function loadSongs(force = false) {
+  if (!force && Date.now() - ui.songs.at < 8000) return;
   ui.songs.at = Date.now();
   try {
     const reply = await fetch(SONG_LIST, { cache: 'no-cache' });
+    if (!reply.ok) throw new Error('No se pudo cargar la biblioteca de música.');
     const { tracks } = await reply.json();
     const before = JSON.stringify(ui.songs.tracks);
     ui.songs.tracks = Array.isArray(tracks) ? tracks : [];
@@ -679,6 +706,66 @@ async function loadSongs() {
   } catch {
     ui.songs.tracks ??= [];
   }
+}
+
+function uploadedDuration(file) {
+  return new Promise((resolve) => {
+    const audio = new Audio();
+    const url = URL.createObjectURL(file);
+    const finish = () => {
+      clearTimeout(timer);
+      const duration = Number.isFinite(audio.duration) ? audio.duration : null;
+      audio.removeEventListener('loadedmetadata', finish);
+      audio.removeEventListener('error', finish);
+      audio.removeAttribute('src');
+      audio.load();
+      URL.revokeObjectURL(url);
+      resolve(duration);
+    };
+    const timer = setTimeout(finish, 2500);
+    audio.preload = 'metadata';
+    audio.addEventListener('loadedmetadata', finish, { once: true });
+    audio.addEventListener('error', finish, { once: true });
+    audio.src = url;
+  });
+}
+
+async function uploadSongs(input) {
+  const files = [...input.files];
+  if (!files.length || ui.songs.uploading) return;
+  ui.songs.uploading = input.disabled = true;
+  const failures = [];
+  let saved = 0;
+  for (const file of files) {
+    const extension = file.name.toLowerCase().split('.').at(-1);
+    const type = Object.hasOwn(SONG_UPLOAD_TYPES, extension) && SONG_UPLOAD_TYPES[extension];
+    try {
+      if (!type || file.size > SONG_UPLOAD_LIMIT || file.size < 16) throw new Error('Usa MP3, OGG, M4A o WAV de hasta 50 MB.');
+      say(`Subiendo ${file.name}…`);
+      const path = '/control/musica/subir';
+      if (document.documentElement.dataset.transporte === 'http') {
+        const metadata = { name: file.name, size: file.size };
+        const { key, url } = await postUpload(path + '/preparar', metadata, 'No se pudo preparar la subida de audio.');
+        const [stored, duration] = await Promise.all([
+          fetch(url, { method: 'PUT', headers: { 'Content-Type': type }, body: file }),
+          uploadedDuration(file),
+        ]);
+        if (!stored.ok) throw new Error('Supabase rechazó la subida de audio.');
+        await postUpload(path + '/confirmar', { ...metadata, duration, key }, 'No se pudo guardar la canción.');
+      } else {
+        const query = new URLSearchParams({ nombre: file.name });
+        await uploadResponse(await fetch(path + '?' + query, { method: 'POST', headers: { 'Content-Type': type }, body: file }), 'No se pudo guardar la canción.');
+      }
+      saved += 1;
+    } catch (error) {
+      failures.push(`${file.name}: ${error.message}`);
+    }
+  }
+  ui.songs.uploading = input.disabled = false;
+  input.value = '';
+  await loadSongs(true);
+  const summary = saved === 1 ? '1 canción guardada.' : `${saved} canciones guardadas.`;
+  say([summary, ...failures].join(' '), Boolean(failures.length));
 }
 
 // Cuando el servidor no pudo medir una canción, se le pregunta al navegador (solo sus metadatos).
@@ -710,7 +797,7 @@ const percent = (value) => `${Math.round(value * 100)} %`;
 
 // ¿Alguien está moviendo una barra o escribiendo un tiempo? Entonces el panel no se repinta debajo de su mano.
 function musicBusy() {
-  return ui.scrubbing || Date.now() < ui.holdUntil || Boolean(document.activeElement?.matches?.('[data-seek]'));
+  return ui.songs.uploading || ui.scrubbing || Date.now() < ui.holdUntil || Boolean(document.activeElement?.matches?.('[data-seek]'));
 }
 
 function songReadout() {
@@ -816,10 +903,12 @@ function panelMusica() {
       <div class="seg seg--rate" role="group" aria-label="Velocidad de la canción">${SONG_RATES.map((rate) => html`<button class="btn" type="button" data-act="song-rate" data-rate="${rate}" aria-pressed="${song.rate === rate}" ${stopped ? 'disabled' : ''}>${rateText(rate)}×</button>`)}</div>
     </section>
     <section class="section">
-      <h3>Canciones de la carpeta${tracks ? ` (${tracks.length})` : ''}</h3>
-      ${tracks === null ? html`<p class="help">Leyendo la carpeta…</p>`
+      <h3>Biblioteca de música${tracks ? ` (${tracks.length})` : ''}</h3>
+      <label class="field"><span>Subir canciones</span><input type="file" accept=".mp3,.ogg,.m4a,.wav" multiple data-song-upload ${ui.songs.uploading ? 'disabled' : ''}></label>
+      <p class="help">MP3, OGG, M4A o WAV, hasta 50 MB por canción.</p>
+      ${tracks === null ? html`<p class="help">Cargando biblioteca…</p>`
         : tracks.length ? html`<ol class="dump">${tracks.map((t, i) => html`<li class="row has-ops is-song ${live?.track === t.name ? 'is-cursor' : ''}"><span class="addr">${hex(i + 1)}</span><span class="what"><b>${songTitle(t.name)}</b><small>${t.name}${t.duration ? ` · ${formatTime(t.duration)}` : ''}</small></span><span class="ops"><button class="btn btn-sm" type="button" data-act="song-track" data-track="${t.name}">${live?.track === t.name ? 'Desde el inicio' : 'Reproducir'}</button></span></li>`)}</ol>`
-          : html`<p class="empty">La carpeta public/musica-fondo/ no tiene canciones. Copia archivos mp3, ogg, m4a o wav ahí; no hace falta reiniciar.</p>`}
+          : html`<p class="empty">Todavía no hay canciones guardadas.</p>`}
     </section>`;
 }
 
@@ -976,6 +1065,8 @@ document.addEventListener('click', async (e) => {
   const id = Number(b.dataset.id);
   switch (act) {
     case 'bet-open': return void (await run('bets.open', { kind: 'game' }, 'Apuesta abierta.'));
+    case 'prize-bet-open': return void (await run('bets.open', { kind: 'prize', targetId: id }, 'Apuesta de premio abierta.'));
+    case 'prize-sticker-remove': return void (await run('prizes.sticker.remove', { id, position: b.dataset.position }, 'Sticker quitado.'));
     case 'bet-lock': return void (await run('bets.lock', { id }, 'Apuesta cerrada.'));
     case 'bet-cancel': return void (await run('bets.cancel', { id }, 'Apuesta cancelada. Se devolvieron los puntos.'));
     case 'song-toggle': return void (await run(state.song.status === 'playing' ? 'song.pause' : 'song.play', {}));
@@ -1147,6 +1238,10 @@ document.addEventListener('change', (e) => {
   }
   if (t.matches('[data-photo]')) {
     uploadPrizePhoto(t);
+    return;
+  }
+  if (t.matches('[data-song-upload]')) {
+    uploadSongs(t);
     return;
   }
   if (t.matches('[data-pick="game"]')) {

@@ -43,27 +43,55 @@ test('Supabase rechaza claves públicas y envía la credencial de servidor segú
   assert.deepEqual((await createSupabase({ url, key: legacy, fetcher }).read()).data, { apikey: legacy, Authorization: 'Bearer ' + legacy });
 });
 
-test('la lista inicial se carga desde el control y otra instancia le da su saldo a quien inicia sesión', async (t) => {
+test('la primera sesión crea la cuenta y otra instancia conserva su saldo', async (t) => {
   const fixture = await fakeSupabase();
   t.after(fixture.close);
   const first = await boot(t, fixture);
   const second = await boot(t, fixture);
   const auth = createPlayerAuth({ secret });
-  const session = (email) => PLAYER_COOKIE + '=' + auth.issue({ sub: 'sub-' + email, email });
+  const session = (email) => PLAYER_COOKIE + '=' + auth.issue({ sub: 'sub-' + email, email, name: 'Ana María Ramos Pérez' });
   assert.equal(fixture.row, null);
-  const unlisted = await (await first.get('/jugador/estado', session('prueba@unitru.edu.pe'))).json();
-  assert.deepEqual({ unlisted: unlisted.unlisted, email: unlisted.email, name: unlisted.name }, { unlisted: true, email: 'prueba@unitru.edu.pe', name: undefined });
-  assert.deepEqual(fixture.row.data.participants, []);
+  const firstBalance = await (await first.get('/jugador/estado', session('prueba@unitru.edu.pe'))).json();
+  assert.deepEqual({ name: firstBalance.name, points: firstBalance.points }, { name: 'Ana María Ramos Pérez', points: 1000 });
+  assert.equal(fixture.row.data.participants.length, 1);
   assert.equal((await first.post('/jugador/nombre', { name: 'Ana María Ramos Pérez' }, session('prueba@unitru.edu.pe'))).status, 404);
   const loaded = await first.command('participants.import', { text: 'Ana María Ramos Pérez, prueba@unitru.edu.pe\nBeto Ruiz, beto@unitru.edu.pe' });
   assert.equal(loaded.status, 200);
-  assert.deepEqual((await loaded.json()).result, { added: 2, renamed: 0, same: 0 });
+  assert.deepEqual((await loaded.json()).result, { added: 1, renamed: 0, same: 1 });
   const returning = await (await second.get('/jugador/estado?vista=apuestas', session('prueba@unitru.edu.pe'))).json();
-  assert.deepEqual({ unlisted: returning.unlisted, name: returning.name, points: returning.points, markets: returning.markets }, {
-    unlisted: undefined, name: 'Ana María Ramos Pérez', points: 1000, markets: [],
+  assert.deepEqual({ name: returning.name, points: returning.points, markets: returning.markets }, {
+    name: 'Ana María Ramos Pérez', points: 1000, markets: [],
   });
-  assert.equal((await (await second.get('/jugador/estado', session('otra@unitru.edu.pe'))).json()).unlisted, true);
+  assert.equal((await (await second.get('/jugador/estado', session('beto@unitru.edu.pe'))).json()).name, 'Beto Ruiz');
   assert.equal(fixture.row.data.participants.length, 2);
+});
+
+test('una canción subida desde Control queda disponible y reproducible en otra instancia', async (t) => {
+  const fixture = await fakeSupabase();
+  t.after(fixture.close);
+  const first = await boot(t, fixture);
+  const second = await boot(t, fixture);
+  const audio = Buffer.alloc(44);
+  audio.write('RIFF', 0);
+  audio.write('WAVE', 8);
+  const path = '/control/musica/subir';
+  const metadata = { name: 'Mi canción #1.wav', size: audio.length };
+  assert.equal((await first.post(path + '/preparar', metadata)).status, 401);
+  assert.equal((await first.post(path + '/preparar', { ...metadata, name: 'invitacion.html' }, first.cookie)).status, 400);
+  const ticket = await (await first.post(path + '/preparar', metadata, first.cookie)).json();
+  assert.match(ticket.url, /chocoweb-musica/);
+  assert.equal((await fetch(ticket.url, { method: 'PUT', headers: { 'Content-Type': ticket.type }, body: audio })).status, 200);
+  assert.equal((await first.post(path + '/confirmar', { ...metadata, name: 'Otro.wav', key: ticket.key }, first.cookie)).status, 400);
+  const confirm = { ...metadata, key: ticket.key, duration: 12 };
+  assert.deepEqual(await (await first.post(path + '/confirmar', confirm, first.cookie)).json(), { name: 'Mi_cancion_1.wav' });
+  assert.deepEqual(await (await first.post(path + '/confirmar', confirm, first.cookie)).json(), { name: 'Mi_cancion_1.wav' });
+  const { tracks } = await (await second.get('/musica-fondo/lista.json')).json();
+  const track = tracks.find((entry) => entry.name === 'Mi_cancion_1.wav');
+  assert.equal(track.duration, 12);
+  assert.equal(track.key, undefined);
+  assert.deepEqual(Buffer.from(await (await second.get('/musica-fondo/' + track.name)).arrayBuffer()), audio);
+  assert.equal((await second.command('song.play', { track: track.name })).status, 200);
+  assert.equal(fixture.row.data.song.track, track.name);
 });
 
 test('instancias distintas comparten las escenas, el resultado y el Top 5', async (t) => {
@@ -222,6 +250,18 @@ test('Storage acepta una foto con URL firmada y solo la publica al proyectarla',
   const photo = await get(img);
   assert.equal(photo.headers.get('Content-Type'), 'image/png');
   assert.deepEqual(Buffer.from(await photo.arrayBuffer()), png);
+
+  const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+  const stickerPath = '/control/premios/' + prize.id + '/foto/winnerSticker';
+  const sticker = await (await post(stickerPath + '/preparar', { type: 'image/gif', size: gif.length }, cookie)).json();
+  await fetch(sticker.url, { method: 'PUT', headers: { 'Content-Type': 'image/gif' }, body: gif });
+  const stickerUrl = '/premios/imagen/' + sticker.key;
+  assert.equal((await get(stickerUrl)).status, 404);
+  assert.equal((await post(stickerPath + '/confirmar', { key: sticker.key }, cookie)).status, 200);
+  assert.equal((await get(stickerUrl)).headers.get('Content-Type'), 'image/gif');
+  assert.equal((await command('prizes.sticker.remove', { id: prize.id, position: 'winnerSticker' })).status, 200);
+  assert.equal((await get(stickerUrl)).status, 404);
+  assert.equal((await get(img)).status, 200);
 });
 
 test('la importación conserva el catálogo, los resultados y sus fotos sin reemplazar un evento', async (t) => {

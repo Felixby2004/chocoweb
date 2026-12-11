@@ -8,7 +8,7 @@ Chocoweb conduce un evento de un solo día (Premios Sistemas):
 
 - `/pantalla` es pública y solo muestra. Va en un proyector, en una sala a media luz, vista desde lejos.
 - `/control` pide contraseña y es el control remoto. Todo lo que se hace ahí aparece en `/pantalla` en vivo, sin recargar.
-- `/jugador` permite consultar el saldo y apostar puntos con un correo institucional autenticado por Google. No registra a nadie: encuentra a la persona por su correo en la lista inicial de participantes que el operador carga en `/control`, y un correo que no está en la lista no entra.
+- `/jugador` permite consultar el saldo y apostar puntos con un correo institucional autenticado por Google. El primer acceso usa el nombre del perfil institucional y crea la cuenta o la vincula con un participante precargado.
 - Hay contador hasta el inicio, itinerario, sorteo con ruletas de tragamonedas (primero el juego, luego los jugadores), leaderboard, "Premios Sistemas", mascotas, Navidad, sorpresas y duelos de desempate.
 
 El idioma de la interfaz, los documentos y los commits es **español**.
@@ -129,7 +129,7 @@ test/         draw, store, server, score y skits (node:test)
 - **La música no se detiene al terminar una actividad: baja.** `draw.confirm` y `draw.publish` suben el nivel (`lowered=false`) y, solo si no sonaba nada, empiezan una canción al azar (distinta de la anterior); `draw.close`, `draw.cancel` y `draw.redraw` ponen `lowered=true` (`SONG_LOW` = 25 % del volumen; baja con constante de 3 s y sube con 1 s, en `sound.js`); `draw.undoClose` solo sube el nivel. Solo `song.stop` la apaga. Una canción en pausa sigue en pausa aunque cambie la actividad.
 - **La posición no se manda, se calcula:** `songNow(song, sock.now())` en `public/js/song.js`. No agregues un reloj propio de la canción en la pantalla. El fundido son dos `<audio>` con su ganancia (`sound.song.slots()`, `fadeIn`, `fadeOut`, curvas de potencia constante `fadeInCurve`/`fadeOutCurve`); el reproductor carga la siguiente en el canal libre 12 s antes.
 - **Mientras `song.status` sea `playing` o `paused` y el archivo se pueda leer, la música 8-bit calla** (`sound.song.setActive`). Si el archivo falla, vuelve sola. La canción pasa por el canal «Música»: `settings.music` y el gesto del navegador la gobiernan.
-- **Las canciones viven en `public/musica-fondo/`; el repositorio no trae ninguna** (las pone el organizador, que decide si las commitea para Vercel). `lista.json` se arma al pedirlo (en Vercel, en el build: `scripts/vercel-assets.js`). Cada pantalla las guarda en IndexedDB y se pone al día con `planSync`.
+- **La música se sube desde `/control`.** En Vercel, los archivos viven en el bucket privado `chocoweb-musica` de Supabase. En local siguen disponibles los archivos de `public/musica-fondo/`. `lista.json` se arma al pedirlo. Cada pantalla las guarda en IndexedDB y se pone al día con `planSync`.
 
 ## Diseño en tres líneas
 
@@ -161,7 +161,7 @@ Cosas que muerden:
 
 ## Abierto (no inventes)
 
-- **Premios Sistemas:** se conservan las categorías y los resultados del Excel. Se suben las fotos del ganador y del segundo puesto en `/control`. Al elegir una categoría se proyecta una foto. El botón superior revela el nombre y la foto del ganador. Las apuestas son solo para actividades.
-- **Datos reales:** el operador carga la fecha, el itinerario y la lista de participantes (nombre y correo UNITRU por línea) desde `/control`. Las canciones de fondo las pone el organizador en `public/musica-fondo/`. El catálogo de actividades se conserva. Para limpiar o restaurar un ensayo con respaldo, usa `scripts/datos-locales.js`.
+- **Premios Sistemas:** se conservan las categorías y los resultados del Excel. En `/control` se suben las fotos y stickers del ganador y del segundo puesto. El versus muestra las fotos sobre el fondo de la sala y los nombres debajo. El botón superior inicia el redoble de cinco segundos y revela el resultado. Las actividades y diez categorías de premios admiten apuestas.
+- **Datos reales:** el operador carga la fecha y el itinerario desde `/control` y puede precargar participantes (nombre y correo UNITRU por línea). También puede subir canciones desde Música. El catálogo de actividades se conserva. Para limpiar o restaurar un ensayo con respaldo, usa `scripts/datos-locales.js`.
 - **Quien ya jugó, ¿puede salir en otros juegos?** Por defecto sí; hay una opción para excluirlo.
 - **«El combate de pureya»:** el usuario pidió un desempate "tipo el combate de pureya entre números". No se conoce la referencia; se interpretó como un duelo pixel entre los dos candidatos. Si era otra cosa, hay que preguntar.
