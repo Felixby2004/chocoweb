@@ -32,6 +32,7 @@ import {
 } from './score.js';
 import { duelScore } from './duel-score.js';
 import { PRIZE_TIMING } from './shared.js';
+import { SONG_FADE, SONG_LOWER, SONG_RAISE, fadeInCurve, fadeOutCurve, songGain } from './song.js';
 
 const CHANNELS = ['music', 'sfx'];
 const KEY = { music: 'chocoweb.music', sfx: 'chocoweb.sfx' };
@@ -39,6 +40,8 @@ const OLD_KEY = 'chocoweb.sound'; // versión anterior: un solo botón para todo
 const LOOK = 0.5; // cuánto se programa por adelantado, en segundos
 // Cuánto baja la música: mientras giran las ruletas (la fiesta casi no baja) y durante un duelo (para que se oigan los golpes).
 const DUCK = { none: { party: 1, other: 1 }, spin: { party: 0.8, other: 0.32 }, duel: { party: 0.38, other: 0.3 } };
+// La canción de fondo (ver song.js) baja con las ruletas y se calla en un duelo, que trae su propia música.
+const SONG_DUCK = { none: 1, spin: 0.55, duel: 0 };
 const TICK_LAG = 0.04; // el número se pinta unos milisegundos después de cruzar el segundo
 
 let ctx = null;
@@ -53,6 +56,11 @@ let lastRow = -1; // último clic de ruleta (ctx.currentTime), para espaciarlos
 let duelOut = null; // la música de un duelo no pasa por musicOut: la de fiesta se calla y esta suena entera
 let duelRun = null; // { bus, tone, until }: el duelo que está sonando
 let prizeRun = null;
+let songSlots = null; // dos canales de la canción de fondo: [{ el, fade }]. Uno suena y el otro entra o sale en el fundido
+let songOut = null; // el volumen de la canción: el nivel del operador, bajo al terminar una actividad, el hueco de las ruletas
+let songLevel = { volume: 1, lowered: false }; // lo que dice el estado (song.volume, song.lowered)
+let songTc = { seconds: 0.25, until: 0 }; // cuánto tarda en llegar a su nivel; bajar y subir al cerrar/empezar una actividad es lento
+let songActive = false; // hay una canción de fondo en la sala (sonando o en pausa): la música 8-bit espera
 let ducked = 'none'; // 'none' | 'spin' (giran las ruletas) | 'duel' (hay un duelo a pantalla completa)
 let scene = null; // la escena que se ve; en el sorteo suena la música de fiesta
 let timer = null;
@@ -107,9 +115,15 @@ function applyLevels() {
   const t = ctx.currentTime;
   musicOut.gain.cancelScheduledValues(t);
   // Mientras suena la música de un duelo, la de la sala se calla del todo.
-  const foregroundMusic = duelRun || prizeRun?.music;
+  // Mientras hay una canción de fondo, la música 8-bit de la sala tampoco suena.
+  const foregroundMusic = duelRun || prizeRun?.music || songActive;
   const level = foregroundMusic ? 0 : prizeRun ? 0.22 : DUCK[ducked][mode === 'party' ? 'party' : 'other'];
   musicOut.gain.setTargetAtTime(want.music && room.music ? level : 0, t, foregroundMusic ? 0.12 : 0.35);
+  if (songOut) {
+    const duck = duelRun || prizeRun?.music ? 0 : prizeRun ? 0.2 : SONG_DUCK[ducked];
+    songOut.gain.cancelScheduledValues(t);
+    songOut.gain.setTargetAtTime(want.music && room.music ? songGain(songLevel, duck) : 0, t, t < songTc.until ? songTc.seconds : 0.25);
+  }
   duelOut.gain.cancelScheduledValues(t);
   duelOut.gain.setTargetAtTime(want.music && room.music ? 1 : 0, t, 0.08);
   sfxOut.gain.cancelScheduledValues(t);
@@ -202,8 +216,8 @@ function remainingAt(ahead = 0) {
 // ---------- música ----------
 
 function pumpMusic(now) {
-  if (duelRun || prizeRun?.music) {
-    // Suena la música de un duelo: la de la sala espera y, al volver, empieza de nuevo desde su compás 1.
+  if (duelRun || prizeRun?.music || songActive) {
+    // Suena la música de un duelo o una canción de fondo: la de la sala espera y, al volver, empieza de nuevo desde su compás 1.
     nextAt = 0;
     step = 0;
     mode = 'calm';
@@ -274,6 +288,20 @@ function build() {
   duelOut = ctx.createGain();
   duelOut.gain.value = 0;
   duelOut.connect(limiter);
+  // La canción de fondo es un archivo: el <audio> entra al mismo circuito para obedecer el silencio de la sala.
+  songOut = ctx.createGain();
+  songOut.gain.value = 0;
+  songOut.connect(limiter);
+  // Cada canal tiene su <audio> y su ganancia: así una canción puede salir mientras la siguiente entra (song-player.js).
+  songSlots = [0, 1].map(() => {
+    const el = new Audio();
+    el.preload = 'auto';
+    const fade = ctx.createGain();
+    fade.gain.value = 0;
+    ctx.createMediaElementSource(el).connect(fade);
+    fade.connect(songOut);
+    return { el, fade };
+  });
 
   musicBus = ctx.createGain();
   musicBus.gain.value = 0.5;
@@ -477,6 +505,57 @@ const sound = {
     if (ducked === next) return;
     ducked = next;
     applyLevels();
+  },
+  // La canción de fondo (song-player.js). Los canales son null hasta que el navegador deja sonar.
+  song: {
+    slots: () => songSlots,
+    live: () => Boolean(songSlots) && musicLive(),
+    // true mientras la sala tiene una canción (sonando o en pausa): la música 8-bit se queda callada.
+    setActive(on) {
+      if (songActive === on) return;
+      songActive = on;
+      applyLevels();
+    },
+    // El nivel del estado. Bajar (terminó la actividad) y subir (empezó otra) son lentos; mover el volumen, no.
+    setLevel({ volume = 1, lowered = false } = {}) {
+      if (songLevel.volume === volume && songLevel.lowered === lowered) return;
+      const flipped = songLevel.lowered !== lowered;
+      songLevel = { volume, lowered };
+      if (flipped && ctx) songTc = { seconds: lowered ? SONG_LOWER : SONG_RAISE, until: ctx.currentTime + 4 * (lowered ? SONG_LOWER : SONG_RAISE) };
+      applyLevels();
+    },
+    // El canal `index` entra: de la fracción `from` del fundido (0 recién empieza, 1 ya entró) hasta el final.
+    fadeIn(index, from = 0) {
+      const { fade } = songSlots[index];
+      const t = ctx.currentTime;
+      fade.gain.cancelScheduledValues(t);
+      const seconds = SONG_FADE * (1 - from);
+      if (seconds < 0.05) {
+        fade.gain.setValueAtTime(1, t);
+        return;
+      }
+      fade.gain.setValueAtTime(Math.sin((Math.PI / 2) * from), t);
+      fade.gain.setValueCurveAtTime(Float32Array.from(fadeInCurve(from)), t, seconds);
+    },
+    // El canal `index` sale desde el nivel en que esté (por si entraba todavía) hasta callar.
+    fadeOut(index) {
+      const { fade } = songSlots[index];
+      const t = ctx.currentTime;
+      const level = Math.min(1, Math.max(0, fade.gain.value));
+      fade.gain.cancelScheduledValues(t);
+      const from = (2 / Math.PI) * Math.acos(level); // en qué punto de la curva de salida está ese nivel
+      const seconds = SONG_FADE * (1 - from);
+      fade.gain.setValueAtTime(level, t);
+      if (seconds >= 0.05) fade.gain.setValueCurveAtTime(Float32Array.from(fadeOutCurve(from)), t, seconds);
+      else fade.gain.setValueAtTime(0, t);
+    },
+    mute(index) {
+      const { fade } = songSlots[index];
+      fade.gain.cancelScheduledValues(ctx.currentTime);
+      fade.gain.setValueAtTime(0, ctx.currentTime);
+    },
+    // Para medir sin oír: la ganancia de cada canal y la del conjunto.
+    levels: () => (songSlots ? { out: songOut.gain.value, slots: songSlots.map((slot) => slot.fade.gain.value) } : null),
   },
   // Qué escena se ve. En el sorteo suena la música de fiesta (la tensión de los últimos 5 minutos la supera).
   setScene(name) {

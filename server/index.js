@@ -8,12 +8,15 @@ import { WebSocketServer } from 'ws';
 import { Store, CmdError } from './store.js';
 import { createCloudStore, PHOTO_TYPES, PHOTO_LIMIT, PHOTO_KEY } from './supabase.js';
 import { COOKIE, createAuth, createLimiter, parseCookies } from './auth.js';
-import { createPlayerAuth, GOOGLE_FLOW_COOKIE, PLAYER_COOKIE, PLAYER_TTL } from './player-auth.js';
+import { createPlayerAuth, GOOGLE_FLOW_COOKIE, googleRedirect, PLAYER_COOKIE, PLAYER_TTL } from './player-auth.js';
+import { normalizeEmail } from './bets.js';
+import { MUSIC_DIR, listTracks } from './music.js';
+import { loadEnv } from './env.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pub = join(root, 'public');
 
-export function createApp({ password, dataDir, secret, store: injected, trustProxy = false, playerOAuth = {}, supabase } = {}) {
+export function createApp({ password, dataDir, secret, store: injected, trustProxy = false, playerOAuth = {}, supabase, musicDir = MUSIC_DIR } = {}) {
   const cloud = supabase ? createCloudStore(supabase) : null;
   if (cloud && !secret) throw new Error('Configura SESSION_SECRET para usar Supabase.');
   const store = cloud ? null : injected ?? new Store({ dir: dataDir });
@@ -38,7 +41,7 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'same-origin',
       'Content-Security-Policy':
-        `default-src 'self'; connect-src 'self' ws: wss:${supabase ? ' ' + supabase.origin : ''}; img-src 'self' data:${supabase ? ' ' + supabase.origin : ''}; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'`,
+        `default-src 'self'; connect-src 'self' ws: wss:${supabase ? ' ' + supabase.origin : ''}; img-src 'self' data:${supabase ? ' ' + supabase.origin : ''}; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'`,
     });
     next();
   });
@@ -51,6 +54,9 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
   app.use('/js', express.static(join(pub, 'js'), asset));
   app.use('/fonts', express.static(join(pub, 'fonts'), { ...asset, maxAge: '7d' }));
   app.use('/control/assets', requireAuth, express.static(join(pub, 'control', 'assets'), asset));
+  // Canciones de fondo (públicas, igual que /pantalla). La lista se lee de la carpeta en cada pedido.
+  app.get('/musica-fondo/lista.json', (_req, res) => res.set('Cache-Control', 'no-cache').json({ tracks: listTracks(musicDir) }));
+  app.use('/musica-fondo', express.static(musicDir, { ...asset, acceptRanges: true }));
 
   app.get('/', (req, res) => res.redirect('/pantalla'));
   app.get('/pantalla', (req, res) => page(res, 'pantalla.html'));
@@ -61,7 +67,11 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
 
   const playerCookie = (req) => ({ httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/jugador' });
   const identityFor = (req) => playerAuth.session(parseCookies(req.headers.cookie)[PLAYER_COOKIE]);
-  const findPlayer = (active, identity) => identity?.sub && active.state.participants.find((person) => person.googleSub === identity.sub);
+  // Quien inicia sesión ya existe: la lista inicial lo trajo con su correo UNITRU. Aquí solo se le busca por ese correo.
+  const findPlayer = (active, identity) => {
+    const email = normalizeEmail(identity?.email);
+    return email ? active.state.participants.find((person) => normalizeEmail(person.email) === email) : undefined;
+  };
   const sameSitePost = (req, res, next) => {
     if (req.get('origin') !== `${req.protocol}://${req.get('host')}`) return res.status(403).json({ error: 'Origen no válido.' });
     next();
@@ -111,11 +121,11 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
       const look = { noel, theme, nightFrom, nightTo, tz: active.state.event.tz, now: Date.now() };
       if (!identity?.sub) return { authenticated: false, google: playerAuth.enabled, look };
       const person = findPlayer(active, identity);
-      if (!person) return { authenticated: true, needsName: true, look };
+      if (!person) return { authenticated: true, unlisted: true, email: normalizeEmail(identity.email), look };
       const player = active.playerView(person.id);
       if (req.query.vista === 'apuestas') return { authenticated: true, ...player, look };
       return {
-        authenticated: true, points: player.points, look,
+        authenticated: true, name: player.name, points: player.points, look,
         hasBets: player.markets.some((market) => market.status === 'open' || market.status === 'locked'),
       };
     }, { knownVersion: identity?.sub ? knownVersion : undefined }).catch((error) => {
@@ -126,17 +136,6 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
     if (!reading) return res.set('X-Chocoweb-Time', String(Date.now())).sendStatus(204);
     if (reading.version !== undefined) res.set('X-Chocoweb-Version', String(reading.version));
     return res.json(reading.value);
-  });
-  app.post('/jugador/nombre', sameSitePost, express.json({ limit: '2kb' }), async (req, res) => {
-    const identity = identityFor(req);
-    if (!identity?.sub) return res.status(401).json({ error: 'Vuelve a iniciar sesión con Google.' });
-    const { value: saved } = await access((active) => {
-      if (findPlayer(active, identity)) return false;
-      active.registerPlayer(identity, req.body?.name);
-      return true;
-    }, { write: true });
-    if (!saved) return res.status(409).json({ error: 'El nombre de este perfil ya quedó registrado.' });
-    return res.json({ ok: true });
   });
   app.post('/jugador/apuesta', sameSitePost, express.json({ limit: '2kb' }), async (req, res) => {
     const identity = identityFor(req);
@@ -175,8 +174,8 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
     app.post('/control/comando', requireAuth, sameSitePost, express.json({ limit: '512kb' }), async (req, res) => {
       const { name, payload } = req.body ?? {};
       if (typeof name !== 'string' || name === 'prizes.photo') throw new CmdError('Comando no válido.');
-      await access((active) => active.apply(name, payload), { write: true });
-      res.json({ ok: true });
+      const { value: result } = await access((active) => active.apply(name, payload), { write: true });
+      res.json({ ok: true, ...(result ? { result } : {}) });
     });
 
     const photoRoute = '/control/premios/:id/foto/:position';
@@ -216,7 +215,7 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
         ? active.state.prizes.some((prize) => [prize.winnerImage, prize.runnerUpImage].includes(key))
         : active.view().prizes.some(({ display }) => {
           const url = '/premios/imagen/' + key;
-          return display?.image === url || display?.photos?.includes(url);
+          return display?.image === url || display?.contenders?.some((contender) => contender.image === url);
         }));
       if (!readable) return res.sendStatus(404);
       const url = await supabase.photoUrl(key);
@@ -384,8 +383,8 @@ export function attachSockets(server, { store, isAuthed }) {
       }
       if (msg?.type !== 'cmd' || ws.role !== 'control') return;
       try {
-        store.apply(msg.name, msg.payload);
-        send(ws, { type: 'ack', id: msg.id, ok: true });
+        const result = store.apply(msg.name, msg.payload);
+        send(ws, { type: 'ack', id: msg.id, ok: true, ...(result ? { result } : {}) });
       } catch (err) {
         if (!(err instanceof CmdError)) console.error('[chocoweb]', err);
         send(ws, {
@@ -420,6 +419,7 @@ export function start({ port = Number(process.env.PORT) || 3000, host = process.
     console.warn(`[chocoweb] Contraseña temporal para /control (cambia en cada arranque): ${password}`);
   }
   const dataDir = process.env.DATA_DIR || join(root, 'data');
+  const google = googleRedirect(process.env, port);
   const { app, store, isAuthed } = createApp({
     password,
     dataDir,
@@ -428,7 +428,7 @@ export function start({ port = Number(process.env.PORT) || 3000, host = process.
     playerOAuth: {
       clientId: process.env.GOOGLE_CLIENT_ID,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-      redirectUri: process.env.GOOGLE_REDIRECT_URI || new URL('/jugador/google/retorno', process.env.PUBLIC_URL || `http://localhost:${port}`).href,
+      redirectUri: google.uri,
     },
   });
   const server = createServer(app);
@@ -436,6 +436,10 @@ export function start({ port = Number(process.env.PORT) || 3000, host = process.
   server.listen(port, host, () => {
     console.log(`[chocoweb] pantalla  http://localhost:${port}/pantalla`);
     console.log(`[chocoweb] control   http://localhost:${port}/control`);
+    if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+      console.log(`[chocoweb] Google    retorno ${google.uri} (de ${google.source}); debe estar tal cual en «URI de redireccionamiento autorizados»`);
+      if (/tu-proyecto/u.test(google.uri)) console.warn('[chocoweb] Google: la dirección de retorno todavía es la de ejemplo. Corrige PUBLIC_URL o GOOGLE_REDIRECT_URI en .env.');
+    }
   });
   const bye = () => {
     store.flush();
@@ -446,4 +450,8 @@ export function start({ port = Number(process.env.PORT) || 3000, host = process.
   return { server, store };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) start();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const loaded = loadEnv();
+  if (loaded.length) console.log(`[chocoweb] .env cargado: ${loaded.join(', ')}`); // solo los nombres, nunca los valores
+  start();
+}
