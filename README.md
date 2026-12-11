@@ -35,8 +35,8 @@ La primera vez, el servidor arranca con datos de ejemplo y `/control` muestra un
 
 1. **Contador**: nombre del evento y hora de inicio.
 2. **Datos > Participantes**: pega los nombres, uno por línea.
-3. **Datos > Itinerario**: horas y actividades.
-4. **Datos > Juegos**: nombre, modo (todos contra todos o por equipos), cuántos jugadores y cuántos puntos reparte.
+3. **Datos > Itinerario**: horas, bloques y la actividad vinculada (o «por sortear»).
+4. **Datos > Actividades**: nombre, tipo, instrucciones, participación abierta o por sorteo, formato individual o por equipos y puntos por puesto y por participar.
 5. **Premios Sistemas**: queda como "Por definir" hasta que cargues las categorías.
 
 Abre `/pantalla` en el equipo del proyector y ponla a pantalla completa (F11). Si quieres sonido, enciende `música` y `efectos` en el pie de la pantalla (teclas `M` y `E`; se pueden usar por separado o juntos): el navegador no deja sonar nada sin un gesto, así que la preferencia se guarda pero hay que volver a tocar tras recargar. Si el equipo tiene desactivadas las animaciones del sistema, las ruletas no giran y no hay transiciones entre escenas. Para forzarlas abre `/pantalla?motion=full`.
@@ -45,17 +45,19 @@ Abre `/pantalla` en el equipo del proyector y ponla a pantalla completa (F11). S
 
 En `/control`, a la izquierda ves lo que ve la sala y cinco botones para cambiar la escena. Las teclas `1` a `5` hacen lo mismo.
 
-**Sorteo** (pestaña Sorteo), en tres pasos:
+**Itinerario** (pestaña Itinerario): el bloque actual se mueve a mano con **Anterior**, **Siguiente** o **Marcar ahora**. La sala ve la fecha, los bloques pasados tachados, el bloque actual invertido con la placa `ahora`, el siguiente, la cuenta hasta ese siguiente bloque y una barra de progreso. Cada bloque puede llevar una actividad vinculada o quedar como `por sortear`. **Iniciar actividad** abre la pestaña Sorteo con esa actividad ya elegida (o con «Al azar» si el bloque está por sortear); el operador decide cuándo sortearla.
 
-1. *Sortear juego*: gira la ruleta del juego, al azar o uno elegido a mano.
-2. *Sortear jugadores*: giran las ruletas de los jugadores, una por puesto. Si el juego es por equipos, salen agrupadas por equipo. Nadie se repite dentro de la misma partida.
-3. Cuando las ruletas se detienen, marca el ganador (o el equipo ganador). Los puntos suman al leaderboard.
+**Actividades** (pestaña Actividades): prepara el sorteo en privado; la sala no cambia hasta que confirmes **Mostrar en pantalla > Actividades / Sorteo**. Para una actividad por sorteo, la pantalla recorre un carrusel horizontal y centra la actividad que ya eligió el servidor; después giran hacia abajo las ruletas de jugadores. Si es por equipos, salen agrupados; nadie se repite dentro de la partida. Para una actividad abierta no hay ruleta de personas: pulsa **Publicar actividad** cuando quieras mostrar sus instrucciones.
+
+Al terminar, registra quiénes participaron y los puestos. El cierre suma los puntos por puesto y, si corresponde, por participar. El resultado se muestra en `/pantalla` y actualiza el leaderboard.
+
+**Leaderboard**: la pestaña permite buscar participantes, consultar su historial, ajustar puntos con un motivo y deshacer movimientos o un cierre completo. El operador elige cuántas posiciones aparecen en `/pantalla`.
 
 **Desempate**: con un 10 % de probabilidad (y solo si hay más presentes que puestos), un puesto del sorteo de jugadores queda empatado entre dos participantes. La ruleta de ese puesto se detiene a media fila, entre los dos nombres, con un `vs`. Cuando todas las ruletas se han detenido, `/pantalla` pasa a pantalla completa y juega un duelo pixel (vaqueros, samurái, tanques, magos, bolas de nieve o sumo, al azar) con la inicial de cada nombre sobre la cabeza de los luchadores. Hay un solo ganador: entra a la partida y el otro queda fuera. El duelo dura unos 12 a 13 segundos: cae el cartel `EMPATE`, entran los dos con sus nombres, el `VS` golpea, la cámara se acerca mientras un marco late, y el golpe que decide se congela un instante con una palabra grande (`¡BANG!`, `¡CORTE!`…). Luego la ruleta gira otra vez y se detiene en el ganador. Los botones de ganador de la partida se habilitan cuando termina todo.
 
 En `/control > Sorteo`, «Reglas del sorteo > Desempates» apaga o enciende los desempates al azar, y «Probar un desempate» fuerza uno (con el duelo que elijas o al azar) al sortear jugadores. Para ensayar un duelo sin sortear abre `/pantalla?duel=vaqueros&win=a&a=Ana&b=Beto` (también `samurai`, `tanques`, `magos`, `nieve`, `sumo`; `win=a|b`).
 
-Se puede repetir el sorteo de jugadores mientras no haya ganador. *Deshacer* en la pestaña Leaderboard revierte el último movimiento de puntos, incluido un ganador de sorteo.
+Se puede volver a sortear jugadores mientras la actividad no esté cerrada. *Deshacer* revierte el último movimiento o todo el cierre asociado; el historial conserva las correcciones.
 
 El azar sale del servidor (`crypto.randomInt`). Las pantallas solo animan el resultado que el servidor ya decidió.
 
@@ -67,6 +69,7 @@ El azar sale del servidor (`crypto.randomInt`). Las pantallas solo animan el res
 
 - Tipografía: Press Start 2P para lo que se juega (contador, títulos, puntos) y VT323 para lo que se lee. Van autoalojadas en `public/fonts`.
 - El marco superior es un prompt de git: `main/chocoweb # <nombre del evento>`.
+- En el sorteo, las tarjetas avanzan en horizontal y usan un color por tipo de actividad. El leaderboard destaca los tres primeros con retratos y trofeos pixel.
 - El contador ocupa toda la escena con días, horas, minutos y segundos. Las cifras caen en pasos cuando cambian, y minutos, horas y días tienen un efecto más fuerte cada uno.
 - Entre escenas hay una transición al azar (`polvo`, `escalera`, `lluvia`, `volcado`, `barras`, `consola`, `tubo` y `dvd`) que no repite la anterior. Para ensayar una abre `/pantalla?fx=consola`.
 - **`dvd`**: Burpy, la babosa de fuego de Bajoterra (naranja, con antenas, ojos grandes y brillantes y una llama en la barriga), rebota por la pantalla como el logo de un reproductor. Cambia de color en cada pared y el contador de rebotes sube en hexadecimal. Termina siempre en una esquina (el recorrido se calcula para que llegue, nunca es suerte), suena un jingle de logro de 8 bits, aparece «LOGRO DESBLOQUEADO» y recién ahí cambia la escena. Dura entre 7 y 8 segundos, por eso es rara (pesa 0,6 frente a 1 de las otras), no se sortea cuando la escena que viene es el **Sorteo** y no corre en la vista previa de `/control`. Para verla abre `/pantalla?fx=dvd` y cambia de escena.
@@ -124,7 +127,7 @@ PRODUCT.md     Qué es el producto y para quién
 npm test
 ```
 
-Cubren el sorteo (sin repetidos, equipos, presentes, reparto parejo, desempates), el flujo de ganador y deshacer, la autenticación, que lo que hace `/control` llegue a `/pantalla`, los ajustes de sonido y las partituras (cuenta final, fiesta y las seis de los duelos), el arte de los duelos y su duración, el arte de los sucesos (medidas, letras de color y que no choquen con las de los duelos), que cada suceso y cada sonido que pide existan, y el rebote de Burpy (siempre termina en una esquina exacta, no se sale de la caja ni toca una esquina antes de tiempo). También las horas de la noche, la mezcla de colores de la paleta navideña y que la tinta pase 7:1 sobre el fondo en todo el recorrido.
+Cubren el sorteo (sin repetidos, equipos, presentes, reparto parejo y desempates), las actividades preparadas en privado, los cierres por puesto y participación, los ajustes y reversiones, el itinerario en vivo, el leaderboard y la autenticación. También prueban que `/control` se sincronice con `/pantalla`, los ajustes de sonido, las partituras, el arte y duración de duelos y sucesos, el rebote de Burpy y la paleta navideña (tarde/noche con contraste 7:1).
 
 ## Seguridad
 

@@ -1,4 +1,5 @@
 // Plantillas que escapan todo por defecto. Lo único que entra sin escapar es lo que sale de html``.
+import { ACTIVITY_ICONS, normalizeActivityIcon } from './shared.js';
 
 class Raw {
   constructor(s) {
@@ -50,12 +51,19 @@ export function clockText(ms, tz) {
   return dtf('clock', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }, tz).format(ms);
 }
 
+export function dayText(iso, tz) {
+  if (!iso) return '';
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return '';
+  return dtf('day', { weekday: 'long', day: 'numeric', month: 'long' }, tz).format(t);
+}
+
 export function startText(iso, tz) {
   if (!iso) return '';
   const t = Date.parse(iso);
+  if (Number.isNaN(t)) return '';
   const time = dtf('hm', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, tz).format(t);
-  const day = dtf('day', { weekday: 'long', day: 'numeric', month: 'long' }, tz).format(t);
-  return `${time} · ${day}`;
+  return `${time} · ${dayText(iso, tz)}`;
 }
 
 // Parte una diferencia en milisegundos en días, horas, minutos y segundos.
@@ -85,4 +93,16 @@ export function toLocalInput(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+export function activityIcon(icon, type = 'juego') {
+  const key = normalizeActivityIcon(icon, type);
+  const rows = ACTIVITY_ICONS[key].rows;
+  const rects = [];
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === '#') rects.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
+    }
+  });
+  return new Raw(`<svg class="activity-icon" viewBox="0 0 8 8" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">${rects.join('')}</svg>`);
 }

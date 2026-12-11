@@ -13,7 +13,7 @@ Servidor Node propio (Express + WebSocket), sin build, con el estado guardado en
 ## Users
 
 - **Operador** (una o dos personas del equipo organizador). Está en `/control`, con laptop o celular, durante el evento. Dirige lo que sale en la sala: itinerario, cuenta regresiva, sorteos, puntajes, premios. Necesita un panel que entienda de un vistazo, con acciones que no se puedan hacer por error frente al público.
-- **Asistentes** de la Chocolatada de Sistemas (estudiantes y docentes). Ven `/pantalla` en un proyector o TV grande, en una sala a media luz, a varios metros de distancia. No tocan nada. Algunos de ellos son quienes salen sorteados para jugar.
+- **Asistentes** de Premios Sistemas (estudiantes y docentes). Ven `/pantalla` en un proyector o TV grande, en una sala a media luz, a varios metros de distancia. No tocan nada. Algunos de ellos son quienes salen sorteados para jugar.
 
 ## Product Purpose
 
@@ -35,10 +35,12 @@ Es una herramienta a medida para un evento de Sistemas, hecha en código y con a
 ## Capabilities and Constraints
 
 Confirmado:
-- `/control` permite: ver el itinerario, ver el contador hasta el inicio del evento, sortear personas al azar para un juego, ver el leaderboard en vivo y mostrar los "Premios Sistemas".
-- Sorteo: la ruleta del juego sale primero y la de jugadores después. Las ruletas giran solo de arriba hacia abajo, como una tragamonedas. Un jugador no puede repetirse dentro de la misma partida.
+- `/control` permite conducir el itinerario en vivo, preparar actividades sin mostrarlas todavía, transmitir sorteos de jugadores o publicar una actividad abierta, registrar participación y puestos, y consultar y corregir el leaderboard.
+- El itinerario avanza a mano, no por reloj. `/pantalla` muestra la fecha, los bloques pasados tachados, el bloque actual invertido, el siguiente, la cuenta hasta el siguiente bloque y una barra de progreso. La actividad vinculada se ve como etiqueta; si falta definirla, dice `por sortear`.
+- Las actividades pueden sortear jugadores o ser abiertas. Las abiertas requieren una acción explícita de **Publicar actividad**; ambas permiten registrar participantes y puestos para sumar puntos.
+- Sorteo: el servidor elige la actividad y `/pantalla` centra su tarjeta en un carrusel horizontal; después giran hacia abajo las ruletas de jugadores. Un jugador no puede repetirse dentro de la misma partida.
 - Desempate: con un 10 % de probabilidad por sorteo de jugadores (y solo si hay más presentes que puestos) un puesto queda entre dos participantes; el servidor elige el ganador y el tipo de duelo. El duelo se muestra a pantalla completa cuando todas las ruletas se han detenido. Quien pierde no entra a la partida. El operador puede apagar los desempates o forzar uno desde `/control`.
-- Leaderboard individual. En un juego por equipos, el operador marca el equipo ganador y cada integrante suma. En todos contra todos suma quien gana.
+- Leaderboard individual con historial, ajustes manuales con motivo y deshacer. En una actividad por equipos, cada integrante suma los puntos del puesto de su equipo; en una individual, los puntos se asignan a quienes ocupan cada puesto.
 - Interfaz en español.
 
 Sin definir (no inventar):

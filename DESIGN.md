@@ -27,6 +27,13 @@ colors:
   prop-red: "oklch(62% 0.19 27)"
   ok: "oklch(82% 0.16 155)"
   bad: "oklch(76% 0.16 25)"
+  activity-game: "#00e08a"
+  activity-dynamic: "#ffb020"
+  activity-challenge: "#ff3b30"
+  leader-first: "#ffd54a"
+  leader-second: "#c9ced6"
+  leader-third: "#d68a4c"
+  leader-first-on-cursor: "#806000"
 typography:
   display:
     fontFamily: "Press Start 2P, VT323, ui-monospace, Menlo, Consolas, monospace"
@@ -121,35 +128,38 @@ components:
 
 Una sala a media luz, un proyector y una consola de juego que alguien dejó abierta en una terminal: un prompt de git arriba, datos en columnas en el medio y una fila invertida que marca dónde está el cursor. El fondo es oscuro y con un matiz: cacao en lo básico, verde pino por la tarde y azul cuando cae la noche. El blanco es el texto, y lo demás se resuelve con líneas de un píxel y letras hechas de cuadrados.
 
-El sistema sale del direction contract de la superficie `/pantalla` (semilla `seed:6d6e2b14ddc39738`, puesto 4 de 7) y de lo que el usuario descartó: nada de diapositiva corporativa, nada difícil de leer de lejos, nada que parezca ruleta de casino. En la segunda ronda el usuario pidió explícitamente transiciones "de píxeles o tipo hacker", una tipografía pixel y sonido 8-bit. Eso abrió la puerta al movimiento y a la voz de consola, pero no a la paleta: sigue sin haber verde fósforo, ni degradados, ni sombras, ni esquinas redondeadas, y la ruleta sigue siendo una columna de texto que cae, sin luces ni dorados.
+El sistema sale del direction contract de la superficie `/pantalla` (semilla `seed:6d6e2b14ddc39738`, puesto 4 de 7) y de lo que el usuario descartó: nada de diapositiva corporativa, nada difícil de leer de lejos, nada que parezca ruleta de casino. En la segunda ronda el usuario pidió explícitamente transiciones "de píxeles o tipo hacker", una tipografía pixel y sonido 8-bit. El mockup aprobado añade color por categoría y un podio al sorteo y al leaderboard; esos acentos quedan limitados a esas funciones. No cambia el resto de la paleta: sin degradados, sombras ni esquinas redondeadas, y las ruletas de jugadores siguen siendo columnas de texto que caen, sin luces ni dorados.
 
 **Key Characteristics:**
 - Dos voces pixel: Press Start 2P para lo que se juega (contador, títulos, nombres de juego, puntos, marca) y VT323 para lo que se lee (filas, nombres, etiquetas, ayudas). Los dos solo existen en peso 400.
 - Fondo oscuro con matiz y texto blanco. Con Navidad (lo normal) es verde pino de tarde y pasa a azul de noche; sin Navidad, negro cacao. Los dos grises de texto pasan 7:1 sobre el fondo en toda la transición.
 - Cero radios, cero sombras. Las superficies se separan con líneas de 1px.
 - Lo actual se invierte: la fila del cursor es blanca con texto oscuro.
-- El marco superior es un prompt de git: `main/chocoweb # Chocolatada de Sistemas`. El evento es una rama.
+- El marco superior es un prompt de git: `main/chocoweb # Premios Sistemas`. El evento es una rama.
 - Los números llevan formato de dirección (`0x0004`, `rev 0x0013`) donde ordenan algo, no como adorno.
 - Dos mascotas pixel cruzan el pie de vez en cuando: Claude (terracota) y Codex (una nube blanca con `>_`). A veces pelean. Son adorno que no sale de los datos.
 - En diciembre el borde se viste de Navidad (nieve, una guirnalda, gorros, regalos) con dos colores que solo existen para eso.
 - El contador se interrumpe de vez en cuando con pequeñas obras de teatro pixel (una copa, un pulso con ambulancia, un zancudo, una protesta, un Claude morado, Papá Noel, una clase). Los personajes tienen sus propios tintes, que solo existen dentro de sus dibujos.
 - Un empate en el sorteo se resuelve en un duelo pixel a pantalla completa: dos luchadores con la inicial del nombre sobre la cabeza y un solo ganador.
+- El sorteo de actividades usa un carrusel horizontal con acentos por tipo; el servidor ya eligió la tarjeta. El leaderboard remata los tres primeros con retratos y trofeos pixel.
 - El contador es el protagonista de su escena: cuatro cifras gigantes en una cuadrícula de 2 por 2 y nada más.
 
 ## Colors
 
-Un fondo oscuro con matiz navideño que se aclara y se enciende al caer la noche, blanco para casi todo y un solo ámbar con trabajo propio.
+Un fondo oscuro con matiz navideño que se aclara y se enciende al caer la noche, blanco para casi todo y un solo ámbar con trabajo propio. El carrusel de actividades y el podio tienen acentos propios, siempre ligados a su categoría o puesto.
 
 ### Primary
 - **Blanco cursor** (`oklch(98.5% 0.004 85)`): el texto principal y, invertido, la fila actual o seleccionada. En `/control` también es el relleno del botón primario.
 
 ### Secondary
-- **Ámbar del byte cambiado** (`oklch(84% 0.15 78)`): solo el valor que acaba de cambiar (puntaje que se movió, premio recién revelado, dígito del contador que acaba de caer) y el aviso de datos de ejemplo. Nunca decora.
+- **Ámbar del byte cambiado** (`oklch(84% 0.15 78)`, token `changed`): solo el valor que acaba de cambiar (puntaje que se movió, premio recién revelado, dígito del contador que acaba de caer) y el aviso de datos de ejemplo. Nunca decora. El ámbar de categoría (`#ffb020`) identifica únicamente las dinámicas.
 
 ### Tertiary
 - **Terracota de la mascota** (`oklch(70% 0.13 45)`): el sprite de la mascota de Claude y el bando B de los duelos de desempate. No se usa en texto, bordes, filas ni estados.
-- **Tintes de personaje** (oro `oklch(80% 0.13 92)` con su claro `oklch(92% 0.09 98)` y su oscuro `oklch(60% 0.11 80)`, morado de Thanos `oklch(60% 0.19 305)`, rojo de objeto `oklch(62% 0.19 27)` y el gris de tinta 3): solo dentro de los dibujos de los sucesos y de Burpy (copa, guantelete, hongo, ambulancia, matamoscas, Claude morado, cuerpo de Burpy). Son colores de cosas, como la terracota: no se usan en texto, bordes, filas ni estados. El oro no es el ámbar: es más verde y más claro, y nunca pinta una cifra.
-- **Rojo y verde de Navidad** (`oklch(62% 0.19 27)` y `oklch(68% 0.15 150)`): solo decoración navideña dibujada en pixeles (luces de la guirnalda, regalos, confeti, gorro, abetos y bufandas de los duelos). Nunca en texto, filas, bordes ni estados, y nunca para decir "ok" o "error".
+- **Tintes de personaje** (oro `oklch(80% 0.13 92)` con su claro `oklch(92% 0.09 98)` y su oscuro `oklch(60% 0.11 80)`, morado de Thanos `oklch(60% 0.19 305)`, rojo de objeto `oklch(62% 0.19 27)` y el gris de tinta 3): solo dentro de los dibujos de los sucesos y de Burpy (copa, guantelete, hongo, ambulancia, matamoscas, Claude morado, cuerpo de Burpy). El oro no es el ámbar: es más verde y más claro. El podio usa tonos distintos.
+- **Rojo y verde de Navidad** (`oklch(62% 0.19 27)` y `oklch(68% 0.15 150)`): solo decoración navideña dibujada en pixeles (luces de la guirnalda, regalos, confeti, gorro, abetos y bufandas de los duelos). No se usan para categorías o estados, ni para decir "ok" o "error".
+- **Categorías de actividad** (juego `#00e08a`, dinámica `#ffb020`, reto `#ff3b30`): solo chips y bordes de las tarjetas del carrusel, el resumen de `/control` y la actividad abierta publicada. El texto del chip siempre nombra la categoría; el color no es la única señal.
+- **Podio** (oro `#ffd54a`, plata `#c9ced6`, bronce `#d68a4c`): solo puestos 1.º, 2.º y 3.º del leaderboard. Si la primera fila está invertida, el texto del puesto y el trofeo usan un tono oscuro legible sobre blanco.
 
 ### Neutral
 - **Negro cacao** (`oklch(14.5% 0.012 55)`): el fondo de `/control`, del login y de `/pantalla` con la Navidad apagada.
@@ -159,21 +169,24 @@ Un fondo oscuro con matiz navideño que se aclara y se enciende al caer la noche
 - **Verde pino** (`ground-tarde`, `oklch(23% 0.054 158)`): el fondo de `/pantalla` con Navidad mientras hay luz. Es oscuro a propósito: el proyector compite con la media tarde y un tono claro se lava hasta quedar gris. Su `raise`, `raise-2`, `line`, `line-strong`, `ink-2` e `ink-3` llevan el mismo matiz (en `public/js/palette.js`).
 - **Azul noche** (`ground-noche`, `oklch(26% 0.1 262)`): el fondo de `/pantalla` con Navidad cuando ya es de noche. Sube de claridad y de croma frente al pino porque en una sala a oscuras es el que se ve; sigue siendo oscuro para que el blanco mande.
 - **Azul petróleo de paso**: entre uno y otro la paleta se mezcla en OKLab, así que a mitad de camino queda un azul petróleo, `oklch(24.5% 0.051 231)`, sin ningún tono sucio. Es el cielo que se va cerrando.
-- **Verde de estado** (`oklch(82% 0.16 155)`) y **rojo de error** (`oklch(76% 0.16 25)`): solo conexión, errores y el `[ ok ]` de la consola de transición. Pasan 6.6:1 o más sobre el pino y el azul.
-- **Verde de estado** (`oklch(82% 0.16 155)`) y **rojo de error** (`oklch(76% 0.16 25)`): solo conexión, errores y el `[ ok ]` de la consola de transición.
+- **Verde de estado** (`oklch(82% 0.16 155)`) y **rojo de error** (`oklch(76% 0.16 25)`): solo conexión, errores y el `[ ok ]` de la consola de transición. Pasan 6.6:1 o más sobre el pino y el azul y no se confunden con los acentos de categoría.
 
 ### Named Rules
-**The Changed Byte Rule.** El ámbar significa "esto cambió". Si un elemento ámbar no cambió, está mal usado. La única extensión es la señal de un duelo (`¡FUEGO!`, el destello del disparo): es el instante en que el estado cambia.
+**The Changed Byte Rule.** El token `changed` marca solo lo que acaba de cambiar. No se confunde con los acentos de categoría, aunque la dinámica use otro ámbar (`#ffb020`). La única extensión del token `changed` es la señal de un duelo (`¡FUEGO!`, el destello del disparo): es el instante en que el estado cambia.
 
 **The Inverted Cursor Rule.** Una sola cosa por lista está invertida: la fila actual. Si hay dos filas blancas, ninguna indica nada.
 
-**The Status Only Rule.** Verde y rojo no aparecen fuera de estado de conexión, errores y el `[ ok ]` de la consola de transición.
+**The Status Only Rule.** Los tokens `ok` y `bad` solo indican conexión y errores. Los acentos verde y rojo de actividad viven en sus chips y tarjetas; nunca indican estado.
+
+**The Activity Category Rule.** Verde (`juego`), ámbar (`dinámica`) y rojo (`reto`) solo aparecen en etiquetas y bordes de actividades. Cada etiqueta incluye el nombre del tipo, así que el color no carga el significado por sí solo.
+
+**The Podium Rule.** Oro, plata y bronce solo identifican los tres primeros puestos del leaderboard. La fila seleccionada sigue invertida; sus textos y su trofeo conservan contraste sobre el fondo blanco.
 
 **The Mascot Only Rule.** La terracota existe para sprites: la mascota de Claude y el bando B de un duelo. Si aparece en un botón, un borde o un texto, está mal usada.
 
-**The Character Ink Rule.** El oro, el morado y el rojo de objeto viven en la capa `.props` y en el recuadro de Burpy, y solo como relleno de píxeles de un personaje o de una cosa. Se declaran en `base.css` como `--gold`, `--thanos` y `--prop-red`, y cada letra de color del arte (`O`, `H`, `K`, `P`, `T`, `X`) se pinta en `screen.css`. Las letras `S`, `N`, `L`, `D` e `Y` son de los duelos (`duel.css` se carga después y las pisaría): no se reutilizan. Las gemas del guantelete llevan también los tintes de Navidad porque son piedras, no estado.
+**The Character Ink Rule.** El oro de personaje, el morado y el rojo de objeto viven en la capa `.props` y en el recuadro de Burpy, solo como relleno de píxeles de un personaje o de una cosa. La única excepción de oro es el acento de puesto del leaderboard; usa otro token. Las letras `S`, `N`, `L`, `D` e `Y` son de los duelos (`duel.css` se carga después y las pisaría): no se reutilizan. Las gemas del guantelete llevan también los tintes de Navidad porque son piedras, no estado.
 
-**The Decoration Only Rule.** El rojo y el verde de Navidad son decoración y se apagan con un interruptor (`Ambiente > Navidad`). Si llevan información, están mal usados.
+**The Decoration Only Rule.** El rojo y el verde de Navidad son decoración y se apagan con un interruptor (`Ambiente > Navidad`). No se reutilizan para categorías, datos o estados.
 
 **The Dark Ground Rule.** El fondo de `/pantalla` es siempre oscuro, tanto de tarde (pino) como de noche (azul). Nada de verdes ni azules claros, ni de tonos de media luminosidad: con la luz de la tarde sobre el lienzo se lavan. Pasa de uno a otro por la hora y nunca lleva información: es el ambiente, no un estado. `--ground` se reemplaza solo en `/pantalla` y con la Navidad encendida; `/control` y el login no cambian.
 
@@ -189,9 +202,11 @@ Son monoespaciadas porque el mundo es un volcado: las columnas alinean solas, lo
 - **Display** (Press Start 2P, 36u, interlineado 0.92): las cifras del contador. Un solo uso por pantalla, con la unidad (`d`, `h`, `m`, `s`) en VT323 abajo a la derecha de cada celda.
 - **Title** (Press Start 2P, 4.8u): título de la escena.
 - **Game small** (Press Start 2P, 2.4u): la marca `chocoweb` del marco superior, nombres de grupo en la ruleta, premios.
-- **Lead** (VT323, 5.6u): filas del itinerario, del leaderboard y de premios, líneas de apoyo.
-- **Body** (VT323, 4.4u): nombres en las ruletas de jugadores, textos de apoyo.
+- **Lead** (VT323, 5.2u en las filas del itinerario y 5.6u en leaderboard y premios): títulos de bloque, filas y líneas de apoyo.
+- **Body** (VT323, 4.4u): nombres en las ruletas de jugadores, textos de apoyo y la fecha del itinerario.
 - **Meta** (VT323, 3.2u): marco superior e inferior, direcciones, `rev`, etiquetas.
+- **Etiquetas de actividad** (VT323, 3.4u): chips del itinerario con el nombre de la actividad o `por sortear`.
+- **Cuenta del siguiente bloque** (Press Start 2P, 4.8u): el tiempo hasta el próximo bloque; la etiqueta que lo acompaña va en VT323 4.4u.
 - **Puntos y nombres de juego** (Press Start 2P, derivados de la altura de fila o de la longitud del nombre, nunca bajo 8px a 1080p): puntaje del leaderboard, nombre del juego en la ruleta.
 - **Control** (en rem, escala con el navegador y no con el escenario): body `1rem`, lead `1.1rem`, small `0.9rem` para ayudas y etiquetas; heading `0.8rem` y title `1.2rem` en Press Start 2P para encabezados, logo y reloj. No hay pasos intermedios.
 
@@ -206,7 +221,7 @@ El marco superior es el prompt: `main` en tinta 2, una barra en tinta 3, `chocow
 
 Cada escena es una columna alineada a la izquierda con la dirección o el rango a la izquierda y el contenido a su derecha. El contador es la excepción: sin título, una cuadrícula de 2×2 que llena la escena. Los nombres en las ruletas usan container queries (`cqw`) para ajustarse al ancho de su celda.
 
-`/control` es una aplicación de dos columnas: a la izquierda el "control remoto" (vista previa en iframe de `/pantalla?preview=1`, lista de escenas con teclas 1 a 5 y el interruptor de música de la sala, pegajosa en escritorio), a la derecha pestañas con los paneles. Bajo `62rem` pasa a una sola columna y las escenas se vuelven fichas compactas. Bajo `30rem` el logo y los encabezados bajan a `0.8rem`. Sin desbordamiento horizontal a 390px.
+`/control` es una aplicación de dos columnas: a la izquierda el "control remoto" (vista previa en iframe de `/pantalla?preview=1`, lista de escenas con teclas 1 a 5 y el interruptor de música de la sala, pegajosa en escritorio), a la derecha pestañas con los paneles. Bajo `80rem` la columna izquierda baja a `23rem`, las pestañas se desplazan en horizontal y los formularios de juegos se apilan en dos columnas. Bajo `62rem` pasa a una sola columna y las escenas se vuelven fichas compactas. Bajo `48rem` las filas del itinerario se apilan en tres líneas (hora y bloque, etiqueta, botón). Bajo `30rem` el logo y los encabezados bajan a `0.8rem`. Sin desbordamiento horizontal a 390px.
 
 ## Elevation & Depth
 
@@ -222,10 +237,19 @@ Esquinas rectas (radio 0) en todo: botones, campos, filas, celdas de la ruleta, 
 ## Components
 
 ### Buttons
-Contornos de 1px en `line-strong`, fondo transparente, 2.5rem de alto, padding `0.45rem 1rem`, sin radio. Hover sube a `raise-2` y el borde a `ink-2`. El **primario** invierte: fondo blanco, texto cacao; hover baja a `ink-2`. El **destructivo** usa `bad` en texto y borde y pide un segundo clic para confirmar. Deshabilitado: opacidad 0.45.
+Contornos de 1px en `line-strong`, fondo transparente, 2.5rem de alto, padding `0.45rem 1rem`, sin radio. Hover sube a `raise-2` y el borde a `ink-2`. El **primario** invierte: fondo blanco, texto cacao; hover baja a `ink-2`. El **destructivo** usa `bad` en texto y borde y pide un segundo clic para confirmar. Deshabilitado: opacidad 0.45. Un primario puede latir suavemente cuando pide una acción (el bloque por sortear); no baja de 0.72 de opacidad para no parecer deshabilitado.
 
 ### Rows (itinerario, leaderboard, premios, listas de /control)
-Tres columnas: dirección en tinta 3, contenido, etiqueta o puntaje a la derecha. Separadas por línea de 1px. La fila actual o seleccionada se invierte (`cursor` / `on-cursor`). Las filas pasadas bajan a tinta 3. Cuando cambia un valor, esa celda pasa a ámbar un momento.
+En `/pantalla`, tres columnas: dirección en tinta 3, contenido, etiqueta o puntaje a la derecha. Separadas por línea de 1px. La fila actual o seleccionada se invierte (`cursor` / `on-cursor`). Las filas pasadas bajan a tinta 3; en el itinerario además se tachan. Cuando cambia un valor, esa celda pasa a ámbar un momento. El leaderboard marca los tres primeros con acentos de podio y trofeos; la primera fila conserva la inversión y el contraste. En `/control`, las filas con acciones agregan una columna de botones; bajo `48rem` el itinerario se apila en tres líneas.
+
+### Itinerario en vivo
+Título en Press Start 2P y fecha en VT323. Cada fila lleva hora, bloque y una etiqueta con la actividad vinculada o `por sortear`. El bloque actual se invierte y lleva una placa `ahora` en la esquina superior derecha; los pasados se tachan. Al pie, la cuenta al siguiente bloque (Press Start 2P) y una barra de progreso de 1.2u con borde de 1px que avanza en pasos. La etiqueta `por sortear` es un chip de borde discontinuo que late; con movimiento reducido no late. El estado pendiente no usa ámbar: el ámbar sigue siendo solo para lo que cambió. En `/control`, **Iniciar actividad** es primario y late suavemente cuando el bloque está por sortear.
+
+### Actividades y resultados
+El borrador de una actividad vive solo en `/control`; no aparece en la vista previa ni en `/pantalla` hasta transmitirlo. En el sorteo, un carrusel horizontal centra la tarjeta que el servidor ya eligió; no vuelve a sortear en el navegador. Los tipos se distinguen con chips y acentos de color. Después giran hacia abajo las ruletas de jugadores. Una actividad abierta muestra su tipo, instrucciones, duración y materiales solo después de pulsar **Publicar actividad**. El resultado usa filas de puestos con participantes o equipos y puntos; la bonificación por participación queda en una línea aparte.
+
+### Leaderboard
+La pantalla pública muestra las posiciones configuradas por el operador, con puntos en Press Start 2P y nombres en VT323. Los tres primeros llevan retratos y trofeos pixel, con bordes de oro, plata y bronce; el primero queda invertido, con tinta oscura legible. En `/control`, la lista permite buscar, desplegar el historial individual, ajustar puntos con un motivo y deshacer movimientos. Las correcciones permanecen en el historial.
 
 ### Contador
 Cuatro celdas (`d`, `h`, `m`, `s`) con borde de 1px, cifras en Press Start 2P a 36u y la unidad en VT323 abajo a la derecha. Cuando cambia un segundo, solo las cifras que cambiaron caen un cuarto de su altura en cuatro pasos (`steps(4)`) y pasan de ámbar a blanco. Minutos, horas y días tienen un efecto propio y más fuerte, con tres niveles:
@@ -296,9 +320,9 @@ Línea ámbar de 1px bajo la barra y texto ámbar sobre cacao, con un botón de 
 
 ## Motion and Sound
 
-**The Steps Rule.** El movimiento de interfaz se corta en pasos (`steps()`), como un sprite, no se suaviza con curvas. La excepción es la ruleta, que frena con curva porque es un objeto físico que cae.
+**The Steps Rule.** El movimiento de interfaz se corta en pasos (`steps()`), como un sprite. La ruleta vertical de jugadores y el carrusel horizontal de actividades son excepciones: ambos se desplazan hasta un resultado que ya fijó el servidor.
 
-**The Top-Down Rule.** Nada en las ruletas sube. Las cifras del contador también caen, nunca suben.
+**The Top-Down Rule.** Las ruletas de jugadores bajan; nunca suben. Las cifras del contador también caen. El carrusel horizontal de actividades solo muestra la elección que hizo el servidor.
 
 **The Silent By Default Rule.** El sonido empieza apagado en cada pantalla porque el navegador pide un gesto y porque una sala no debe sonar sin que alguien lo quiera.
 
@@ -306,7 +330,7 @@ Línea ámbar de 1px bajo la barra y texto ámbar sobre cacao, con un botón de 
 
 **The Party Rule.** En la escena Sorteo la música pasa a ser de fiesta: 132 BPM en do mayor (C Am F G, C Em F G, ocho compases), bajo rebotado, acordes en el contrapulso, melodía de pulso con doble desafinado, bombo y caja, y un arpegio de semicorcheas en la segunda mitad de cada compás. Es la música de un juego de mesa en consola, no de casino: sin campanas, sin monedas. Al entrar suena una entradilla corta y al salir vuelve la calma.
 
-**The Reel Click Rule.** Cada fila que pasa por la ventana de una ruleta suena como un clic corto de tragamonedas (efecto, no música): empieza rápido, frena con la ruleta y sube de tono al final. Varias ruletas a la vez se espacian a un clic cada 50 ms como máximo para que no ametrallen. Vale para la ruleta del juego, las de jugadores y el segundo giro tras un duelo; no suena con movimiento reducido porque no hay giro.
+**The Reel Click Rule.** Cada fila que pasa por la ventana de una ruleta suena como un clic corto de tragamonedas (efecto, no música): empieza rápido, frena con la ruleta y sube de tono al final. Varias ruletas a la vez se espacian a un clic cada 50 ms como máximo para que no ametrallen. Vale para las ruletas de jugadores y el segundo giro tras un duelo; el carrusel de actividades no es una ruleta ni decide el resultado.
 
 **The Music Priority Rule.** Si coinciden, manda la cuenta final: tensa > fiesta > calma. Mientras giran las ruletas la música baja (la de fiesta a 0.8, las demás a 0.32). Durante un duelo manda la música del duelo (ver abajo) y la de la sala se calla; si ese canal está apagado en esa pantalla, la de la sala solo baja (fiesta a 0.38, las demás a 0.3) para que se oigan los efectos del duelo, que tienen su propio juego de sonidos (disparos, gong, cortes, motores, cañonazos, rayos, empujones) y una fanfarria al final.
 
@@ -342,6 +366,7 @@ Línea ámbar de 1px bajo la barra y texto ámbar sobre cacao, con un botón de 
 - **Don't** pintar en ámbar nada que no haya cambiado.
 - **Don't** usar verde fósforo, lluvia de caracteres de matriz ni neón. Las transiciones pueden verse a hacker, pero con la paleta del momento (fondo oscuro, blanco y ámbar). El pino es un verde oscuro de superficie, no el verde brillante de una terminal.
 - **Don't** aclarar el fondo de la tarde para "que se vea más": se pierde justo con la luz que quiere ganarle. Si hace falta más presencia, sube el croma, no la claridad.
+- **Don't** extender los acentos verdes, rojos o ámbar de las categorías fuera de sus etiquetas y tarjetas, ni usar el ámbar `changed` como decoración. Sin lluvia de caracteres de matriz ni neón; las transiciones conservan cacao, blanco y ámbar.
 - **Don't** poner luces, marcos dorados ni destellos en la ruleta: se mueve de arriba hacia abajo y frena.
 - **Don't** usar glifos o iconos Unicode como decoración, ni etiquetas pequeñas sobre los títulos (kickers).
 - **Don't** poner negritas ni cursivas: las dos fuentes no las tienen y se verían falsas.
@@ -350,6 +375,6 @@ Línea ámbar de 1px bajo la barra y texto ámbar sobre cacao, con un botón de 
 - **Don't** encender sonido sin un gesto del usuario ni repetir la misma transición dos veces seguidas.
 - **Don't** hacer que un canal de sonido dependa del otro: el tictac es un efecto y la música es música.
 - **Don't** usar la terracota fuera de los sprites (mascota y bando B de un duelo).
-- **Don't** usar el oro, el morado ni el rojo de objeto fuera de un dibujo de personaje o de cosa, ni ponerlos en texto, bordes, filas o estado.
+- **Don't** usar el oro de personaje, el morado ni el rojo de objeto fuera de un dibujo de personaje o de cosa. El oro del podio usa un token distinto y solo marca los tres primeros.
 - **Don't** meter más de dos destellos de pantalla completa por segundo ni dejar uno cerca del blanco pleno: la sala está a media luz.
 - **Don't** sortear `dvd` ante el sorteo ni en la vista previa de `/control`: dura demasiado.

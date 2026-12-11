@@ -1,6 +1,6 @@
 import { connect } from './socket.js';
-import { $, html, mount, clockText, startText, split, pad2, hex8 } from './dom.js';
-import { SPIN, DUEL, DUELS, SCENE_LABEL, hex, modeText, teamLetter, slotsOf, playersSpinMs, playersSettleMs } from './shared.js';
+import { $, html, mount, clockText, dayText, startText, split, pad2, hex8, activityIcon } from './dom.js';
+import { SPIN, DUEL, DUELS, SCENE_LABEL, activityTypeKey, activityTypeLabel, hex, modeText, teamLetter, slotsOf, playersSpinMs, playersSettleMs, secondsUntil } from './shared.js';
 import { createReel, motionReduced } from './reel.js';
 import { createTransitions } from './fx.js';
 import { createMascots } from './mascot.js';
@@ -70,6 +70,7 @@ function spinning(now) {
   const d = state?.draw;
   if (!d || state.scene !== 'sorteo') return false;
   if (d.phase === 'game') return now - d.gameStartedAt < SPIN.game + 300;
+  if (d.phase !== 'players' || !d.players) return false;
   return now - d.playersStartedAt < playersSettleMs(d) + 300;
 }
 
@@ -356,25 +357,91 @@ function contador(root) {
 // ---------- itinerario ----------
 
 function itinerario(root) {
-  root.innerHTML = '<section class="sc sc-itinerario"><h1 class="title">Itinerario</h1><ol class="dump"></ol></section>';
+  root.innerHTML = `<section class="sc sc-itinerario">
+    <h1 class="title">Itinerario en vivo<small class="it-date" data-date></small></h1>
+    <ol class="dump it-list"></ol>
+    <div class="it-foot" data-foot>
+      <p class="it-next"><span data-next-label>Siguiente bloque en</span> <b data-next>--:--:--</b></p>
+      <p class="it-count" data-count></p>
+    </div>
+    <div class="it-progress" aria-hidden="true"><i data-bar></i></div>
+  </section>`;
   const list = $('.dump', root);
-  const WINDOW = 9;
+  const dateEl = $('[data-date]', root);
+  const foot = $('[data-foot]', root);
+  const nextLabel = $('[data-next-label]', root);
+  const nextEl = $('[data-next]', root);
+  const countEl = $('[data-count]', root);
+  const bar = $('[data-bar]', root);
+  const progressEl = $('.it-progress', root);
+  const WINDOW = 7;
+  let st = null;
+
+  const hms = (seconds) => {
+    const t = split(Math.abs(seconds) * 1000);
+    return `${pad2(t.h)}:${pad2(t.m)}:${pad2(t.s)}`;
+  };
+
+  const activityChip = (it) => {
+    const game = it.activityId ? st.games.find((g) => g.id === it.activityId) : null;
+    if (game) return html`<span class="it-chip">${game.name}</span>`;
+    if (it.activityPending) return html`<span class="it-chip is-pending">por sortear</span>`;
+    return '';
+  };
+
+  function paintNext(now) {
+    if (!st) return;
+    const { items, current: cur } = st.itinerary;
+    foot.hidden = !items.length;
+    progressEl.hidden = !items.length;
+    if (!items.length) return;
+    const idx = cur < 0 ? 0 : cur + 1;
+    const item = items[idx];
+    if (!item) {
+      nextLabel.textContent = 'Último bloque';
+      nextEl.textContent = '--:--:--';
+      nextEl.classList.remove('is-late');
+    } else {
+      const diff = secondsUntil(item.time, st.event.tz, now);
+      const late = diff < 0;
+      nextLabel.textContent = late ? (cur < 0 ? 'Primer bloque' : 'Siguiente bloque') : cur < 0 ? 'Primer bloque en' : 'Siguiente bloque en';
+      nextEl.textContent = hms(diff);
+      nextEl.classList.toggle('is-late', late);
+    }
+    countEl.textContent = cur < 0 ? `sin bloque actual · ${items.length} bloques` : `bloque ${pad2(cur + 1)} / ${pad2(items.length)}`;
+    const p = cur < 0 ? 0 : (cur + 1) / items.length;
+    bar.style.transform = `scaleX(${p})`;
+  }
+
   return {
-    update(st) {
-      const { items, current: cur } = st.itinerary;
+    update(s) {
+      st = s;
+      const { items, current: cur } = s.itinerary;
+      dateEl.textContent = dayText(s.event.startsAt, s.event.tz) || 'Fecha por definir';
       if (!items.length) {
         mount(list, html`<li class="empty">El itinerario todavía está vacío.</li>`);
+        paintNext(sock?.now() ?? Date.now());
         return;
       }
       let start = 0;
       if (items.length > WINDOW) start = Math.max(0, Math.min(Math.max(cur, 0) - 2, items.length - WINDOW));
+      const nextIndex = cur < 0 ? 0 : cur + 1;
       const rows = items.slice(start, start + WINDOW).map((it, k) => {
         const i = start + k;
         const cls = i === cur ? 'is-cursor' : cur >= 0 && i < cur ? 'is-past' : '';
-        const tag = i === cur ? 'ahora' : i === cur + 1 && cur >= 0 ? 'siguiente' : '';
-        return html`<li class="row ${cls}"><span class="addr">${it.time}</span><span class="what"><b>${it.title}</b>${it.note ? html`<small>${it.note}</small>` : ''}</span><span class="tag">${tag}</span></li>`;
+        const tag = i === nextIndex ? 'siguiente' : '';
+        return html`<li class="row ${cls}">
+          ${i === cur ? html`<span class="now-badge">ahora</span>` : ''}
+          <span class="addr">${it.time}</span>
+          <span class="what"><b>${it.title}</b>${it.note ? html`<small>${it.note}</small>` : ''}</span>
+          <span class="tail">${activityChip(it)}${tag ? html`<span class="tag">${tag}</span>` : ''}</span>
+        </li>`;
       });
       mount(list, html`${rows}`);
+      paintNext(sock?.now() ?? Date.now());
+    },
+    tick(now) {
+      paintNext(now);
     },
   };
 }
@@ -382,12 +449,47 @@ function itinerario(root) {
 // ---------- leaderboard ----------
 
 function leaderboard(root) {
-  root.innerHTML = '<section class="sc sc-leader"><h1 class="title">Leaderboard</h1><ol class="dump"></ol><p class="empty" hidden>Todavía nadie tiene puntos.</p></section>';
+  root.innerHTML = '<section class="sc sc-leader"><h1 class="title">Leaderboard<small class="leader-note">Top en vivo · los puntos suman al cerrar cada actividad</small></h1><ol class="dump"></ol><p class="empty" hidden>Todavía nadie tiene puntos.</p></section>';
   const list = $('.dump', root);
   const empty = $('.empty', root);
   const rows = new Map(); // id -> { el, points }
   let first = true;
   const timers = new Map();
+  const cupRows = [
+    '.111111.',
+    '11111111',
+    '1.1111.1',
+    '1.1111.1',
+    '.111111.',
+    '..1111..',
+    '...11...',
+    '..1111..',
+    '.111111.',
+  ];
+  const cupColors = { 1: '#ffd54a', 2: '#c9ced6', 3: '#d68a4c' };
+
+  function trophyIcon(rank) {
+    const pixels = cupRows.flatMap((line, y) => [...line].flatMap((pixel, x) => (
+      pixel === '1' ? [`<rect x="${x}" y="${y}" width="1" height="1"/>`] : []
+    ))).join('');
+    return `<svg class="trophy" viewBox="0 0 8 9" fill="${cupColors[rank]}" shape-rendering="crispEdges" aria-hidden="true">${pixels}</svg>`;
+  }
+
+  function portrait(participant) {
+    let seed = 2166136261;
+    for (const char of `${participant.id}:${participant.name}`) {
+      seed = Math.imul(seed ^ char.charCodeAt(0), 16777619) >>> 0;
+    }
+    const backgrounds = ['#ff3b30', '#00b85c', '#ffb020', '#4a90e2', '#b04ae2'];
+    const skins = ['#f1c9a0', '#d9a273', '#a8734a', '#f7dcc0'];
+    const hair = ['#2b1a0e', '#0a0706', '#c9803c', '#eee'];
+    const outfits = ['#f5f3ee', '#00b85c', '#4a90e2', '#ffb020'];
+    const bg = backgrounds[seed % backgrounds.length];
+    const skin = skins[(seed >>> 3) % skins.length];
+    const hairColor = hair[(seed >>> 5) % hair.length];
+    const outfit = outfits[(seed >>> 8) % outfits.length];
+    return `<svg class="portrait-pixel" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><rect width="8" height="8" fill="${bg}"/><rect x="2" y="1" width="4" height="1" fill="${hairColor}"/><rect x="1" y="2" width="1" height="3" fill="${hairColor}"/><rect x="6" y="2" width="1" height="3" fill="${hairColor}"/><rect x="2" y="2" width="4" height="3" fill="${skin}"/><rect x="3" y="3" width="1" height="1" fill="#0a0706"/><rect x="5" y="3" width="1" height="1" fill="#0a0706"/><rect x="3" y="5" width="2" height="1" fill="#c0392b"/><rect x="1" y="6" width="6" height="2" fill="${outfit}"/></svg>`;
+  }
 
   return {
     update(st) {
@@ -418,12 +520,18 @@ function leaderboard(root) {
         if (!r) {
           const el = document.createElement('li');
           el.className = 'row';
-          el.innerHTML = '<span class="addr"></span><span class="what"><b></b></span><span class="pts"><span class="delta"></span><b class="num"></b></span>';
+          el.innerHTML = '<span class="addr"></span><span class="rank-icon" aria-hidden="true"></span><span class="portrait"></span><span class="what"><b></b></span><span class="pts"><span class="delta"></span><b class="num"></b></span>';
+          $('.portrait', el).innerHTML = portrait(p);
           r = { el, points: p.points };
           rows.set(p.id, r);
         }
-        const [addrEl, whatEl, ptsEl] = r.el.children;
+        const addrEl = $('.addr', r.el);
+        const rankEl = $('.rank-icon', r.el);
+        const whatEl = $('.what', r.el);
+        const ptsEl = $('.pts', r.el);
         addrEl.textContent = String(rank).padStart(2, '0');
+        r.el.dataset.rank = rank <= 3 ? String(rank) : 'other';
+        rankEl.innerHTML = rank <= 3 ? trophyIcon(rank) : '';
         whatEl.firstChild.textContent = p.name;
         ptsEl.querySelector('.num').textContent = String(p.points);
         r.el.classList.toggle('is-cursor', i === 0);
@@ -494,6 +602,94 @@ function layoutFor(game) {
   return { groups: 1, gcols: 1, rows };
 }
 
+function createActivityCarousel(games, target, durationMs, onCard) {
+  const options = games.some((game) => game.id === target.id) ? games : [...games, target];
+  const targetOffset = options.findIndex((game) => game.id === target.id);
+  const loops = 5;
+  const targetIndex = options.length * 2 + targetOffset;
+  const repeated = Array.from({ length: loops }, () => options).flat();
+  const el = document.createElement('div');
+  el.className = 'activity-carousel';
+  el.dataset.state = 'idle';
+  el.setAttribute('aria-hidden', 'true');
+  const track = document.createElement('div');
+  track.className = 'activity-carousel__track';
+  track.innerHTML = html`${repeated.map((game) => html`<div class="activity-card" data-type="${activityTypeKey(game.type)}">
+    <div class="activity-card__top">
+      <span class="activity-card__id">${hex(game.id)}</span>
+      <span class="activity-kind" data-type="${activityTypeKey(game.type)}">${activityTypeLabel(game.type)}</span>
+    </div>
+    <span class="activity-card__icon">${activityIcon(game.icon, game.type)}</span>
+    <span class="activity-card__name">${game.name}</span>
+    <span class="activity-card__meta">${game.format === 'open' ? 'participación abierta' : modeText(game)}</span>
+  </div>`)}`.s;
+  const marker = document.createElement('span');
+  marker.className = 'activity-carousel__marker';
+  marker.setAttribute('aria-hidden', 'true');
+  el.append(track, marker);
+
+  const cards = [...track.children];
+  const targetCard = cards[targetIndex];
+  let animation = null;
+  let targetX = 0;
+
+  const measure = () => {
+    targetX = el.clientWidth / 2 - (targetCard.offsetLeft + targetCard.offsetWidth / 2);
+  };
+
+  function land() {
+    animation?.cancel();
+    animation = null;
+    track.style.transform = `translateX(${targetX}px)`;
+    cards.forEach((card, i) => {
+      card.classList.toggle('is-target', i === targetIndex);
+      card.classList.toggle('is-dim', i !== targetIndex);
+    });
+    el.dataset.state = 'landed';
+  }
+
+  function watchRows(a) {
+    let seen = Math.floor((a.effect?.getComputedTiming().progress ?? 0) * (targetIndex + 1));
+    const frame = () => {
+      if (animation !== a || a.playState === 'finished' || a.playState === 'idle') return;
+      const progress = a.effect?.getComputedTiming().progress ?? 0;
+      const passed = Math.floor(progress * (targetIndex + 1));
+      if (passed > seen) {
+        seen = passed;
+        onCard(progress);
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  return {
+    el,
+    play(elapsed = 0) {
+      measure();
+      if (motionReduced() || elapsed >= durationMs) {
+        land();
+        return Promise.resolve();
+      }
+      const from = el.clientWidth;
+      track.style.transform = `translateX(${from}px)`;
+      el.dataset.state = 'spinning';
+      animation = track.animate(
+        [{ transform: `translateX(${from}px)` }, { transform: `translateX(${targetX}px)` }],
+        { duration: durationMs, easing: 'cubic-bezier(.08, .6, .12, 1)', fill: 'forwards' },
+      );
+      animation.currentTime = Math.max(0, elapsed);
+      watchRows(animation);
+      return animation.finished.then(land, () => {});
+    },
+    destroy() {
+      animation?.cancel();
+      animation = null;
+      el.remove();
+    },
+  };
+}
+
 function sorteo(root) {
   root.innerHTML = '<section class="sc sc-sorteo"><div class="head"></div><div class="body"></div></section>';
   const head = $('.head', root);
@@ -560,22 +756,21 @@ function sorteo(root) {
     const ready = st.participants.filter((p) => p.present).length;
     sc.dataset.phase = 'idle';
     mount(head, html``);
-    mount(body, html`<div class="idle"><p class="prompt">Esperando sorteo<span class="caret"></span></p><p class="meta">${ready} participantes presentes · ${st.games.length} juegos</p></div>`);
+      mount(body, html`<div class="idle"><p class="prompt">Esperando actividad<span class="caret"></span></p><p class="meta">${ready} participantes presentes · ${st.games.length} actividades</p></div>`);
   }
 
   function renderGame(d, st) {
     clear();
     sc.dataset.phase = 'game';
-    mount(head, html``);
-    mount(body, html`<div class="game-stage"><div class="reel-head"><span>dir</span><span>juego</span></div><div class="slot"></div><p class="game-meta" hidden></p></div>`);
-    const fillers = st.games.map((g) => ({ text: g.name, addr: hex(g.id) }));
-    const reel = createReel({ kind: 'game', target: { text: d.game.name, addr: hex(d.game.id) }, fillers, durationMs: SPIN.game, onRow: rowClick });
-    reels.push(reel);
-    $('.slot', body).append(reel.el);
+    mount(head, html`<div class="game-heading"><h1 class="game-name">Sorteo de actividades</h1><p class="game-meta">El servidor ya eligió; mira qué actividad sale.</p></div>`);
+    mount(body, html`<div class="game-stage"><div class="activity-carousel"></div><p class="game-meta" role="status" hidden></p></div>`);
+    const carousel = createActivityCarousel(st.games, d.game, SPIN.game, rowClick);
+    reels.push(carousel);
+    $('.activity-carousel', body).replaceWith(carousel.el);
     const meta = $('.game-meta', body);
-    meta.textContent = `${modeText(d.game)} · ${d.game.points} ${d.game.points === 1 ? 'punto' : 'puntos'}`;
+    meta.textContent = `${activityTypeLabel(d.game.type)} · ${modeText(d.game)} · ${d.game.pointsByPlace?.[0] ?? d.game.points} puntos al 1.º`;
     const elapsed = sock.now() - d.gameStartedAt;
-    reel.play(elapsed).then(() => {
+    carousel.play(elapsed).then(() => {
       if (cancelled) return;
       meta.hidden = false;
       if (elapsed < SPIN.game - 200 && !preview) sound.fx.land();
@@ -586,7 +781,7 @@ function sorteo(root) {
     clear();
     sc.dataset.phase = 'players';
     const g = d.game;
-    mount(head, html`<h1 class="game-name ${g.name.length > 26 ? 'is-long' : ''}">${g.name}</h1><p class="game-meta">${modeText(g)} · ${g.points} ${g.points === 1 ? 'punto' : 'puntos'}</p>`);
+    mount(head, html`<div class="game-heading"><h1 class="game-name ${g.name.length > 26 ? 'is-long' : ''}">${g.name}</h1><p class="game-meta">${activityTypeLabel(g.type)} · ${modeText(g)} · ${g.points} ${g.points === 1 ? 'punto' : 'puntos'}</p></div>`);
 
     const lay = layoutFor(g);
     const chosen = new Set(d.players.map((p) => p.participantId));
@@ -646,24 +841,65 @@ function sorteo(root) {
         });
       }
     }
+    body.insertAdjacentHTML('beforeend', '<ol class="result-board" hidden></ol>');
   }
 
-  function markResult(d) {
+  function markResult(d, st) {
     if (d.phase === 'result') {
       if (resultSeq !== undefined && resultSeq !== d.seq && !preview) sound.fx.win();
       resultSeq = d.seq;
     } else if (resultSeq === undefined) {
       resultSeq = null;
     }
+    const groups = body.querySelector('.groups');
+    const board = body.querySelector('.result-board');
+    if (groups) groups.hidden = d.phase === 'result';
+    if (board) {
+      board.hidden = d.phase !== 'result';
+      if (d.phase === 'result') {
+        const placements = d.result?.placements ?? (d.winner ? [{
+          place: 1,
+          team: d.winner.type === 'team' ? d.winner.team : null,
+          participantIds: d.winner.participantIds,
+        }] : []);
+        mount(board, html`${placements.map((placement) => {
+          const names = placement.participantIds.map((id) => st.participants.find((p) => p.id === id)?.name).filter(Boolean);
+          const label = placement.team === null ? names.join(', ') : `Equipo ${teamLetter(placement.team)}`;
+          const points = d.result?.pointsByPlace?.[placement.place - 1] ?? d.winner?.points ?? 0;
+          return html`<li class="row ${placement.place === 1 ? 'is-cursor' : ''}"><span class="addr">${placement.place}.º</span><span class="what"><b>${label}</b></span><span class="pts">+${points}</span></li>`;
+        })}${d.result?.participationPoints ? html`<li class="result-participation">+${d.result.participationPoints} por participar</li>` : ''}`);
+      }
+    }
     for (const col of body.querySelectorAll('.reel-col')) {
       const pid = Number(col.querySelector('.reel').dataset.pid);
-      const win = d.phase === 'result' && d.winner?.participantIds.includes(pid);
+      const placement = d.result?.placements?.find((item) => item.participantIds.includes(pid));
+      const win = d.phase === 'result' && (placement || d.winner?.participantIds.includes(pid));
       col.classList.toggle('is-win', Boolean(win));
       col.classList.toggle('is-lose', d.phase === 'result' && !win);
       const award = col.querySelector('.award');
       award.hidden = !win;
-      if (win) award.textContent = `+${d.winner.points}`;
+      if (win) {
+        const points = placement ? d.result.pointsByPlace[placement.place - 1] ?? 0 : d.winner.points;
+        award.textContent = `+${points}`;
+      }
     }
+  }
+
+  function renderOpen(d) {
+    clear();
+    sc.dataset.phase = d.phase === 'result' ? 'result' : 'published';
+    const result = d.result?.placements ?? [];
+    mount(head, html`<div class="game-heading"><h1 class="game-name ${d.game.name.length > 26 ? 'is-long' : ''}">${d.game.name}</h1><p class="game-meta">${activityTypeLabel(d.game.type)} · participación abierta</p></div>`);
+    if (d.phase === 'result') {
+      mount(body, html`<ol class="result-board">${result.map((placement) => {
+        const names = placement.participantIds.map((id) => state.participants.find((p) => p.id === id)?.name).filter(Boolean);
+        const label = placement.team === null ? names.join(', ') : `Equipo ${teamLetter(placement.team)}`;
+        const points = d.result.pointsByPlace[placement.place - 1] ?? 0;
+        return html`<li class="row ${placement.place === 1 ? 'is-cursor' : ''}"><span class="addr">${placement.place}.º</span><span class="what"><b>${label}</b></span><span class="pts">+${points}</span></li>`;
+      })}${d.result.participationPoints ? html`<li class="result-participation">+${d.result.participationPoints} por participar</li>` : ''}</ol>`);
+      return;
+    }
+    mount(body, html`<div class="activity-stage" data-type="${activityTypeKey(d.game.type)}"><div class="activity-stage__head"><span class="activity-stage__icon">${activityIcon(d.game.icon, d.game.type)}</span><p class="activity-type">${activityTypeLabel(d.game.type)} · abierta</p></div><p class="activity-desc">${d.game.desc || 'La actividad está en curso.'}</p>${d.game.durationMin ? html`<p class="activity-meta">Duración aproximada: ${d.game.durationMin} min</p>` : ''}${d.game.materials ? html`<p class="activity-meta">Materiales: ${d.game.materials}</p>` : ''}</div>`);
   }
 
   return {
@@ -673,6 +909,14 @@ function sorteo(root) {
         if (shown !== 'idle') {
           shown = 'idle';
           renderIdle(st);
+        }
+        return;
+      }
+      if (d.game.format === 'open' && ['published', 'result'].includes(d.phase)) {
+        const key = `o${d.seq}-${d.phase}`;
+        if (shown !== key) {
+          shown = key;
+          renderOpen(d);
         }
         return;
       }
@@ -689,7 +933,7 @@ function sorteo(root) {
         shown = key;
         renderPlayers(d, st);
       }
-      markResult(d);
+      markResult(d, st);
     },
     destroy() {
       cancelled = true;

@@ -4,7 +4,7 @@ Guía para quien trabaje en Chocoweb después, sea persona o agente. Es corta a 
 
 ## Qué es
 
-Chocoweb conduce un evento de un solo día (la Chocolatada de Sistemas):
+Chocoweb conduce un evento de un solo día (Premios Sistemas):
 
 - `/pantalla` es pública y solo muestra. Va en un proyector, en una sala a media luz, vista desde lejos.
 - `/control` pide contraseña y es el control remoto. Todo lo que se hace ahí aparece en `/pantalla` en vivo, sin recargar.
@@ -77,7 +77,7 @@ test/         draw, store, server, score y skits (node:test)
 3. **Cada duración vive en `shared.js`.** El servidor, `/control` (cuándo se habilitan los botones de ganador) y las pantallas esperan lo mismo. Si cambias `SPIN`, `DUELS` o `DUEL`, cambia todo a la vez y corre `npm test`.
 4. **El WebSocket de `/pantalla` es de solo lectura.** `/control` y su socket exigen la cookie y un origen válido.
 5. **Un jugador no se repite dentro de una partida.** La regla vive en `server/draw.js`.
-6. **Las ruletas solo se mueven de arriba hacia abajo.**
+6. **Las ruletas de jugadores solo bajan.** El carrusel del sorteo de actividades avanza horizontalmente, pero muestra una actividad que el servidor ya eligió.
 7. **Los ajustes de sala persisten** en `DATA_DIR/state.json` (`settings.music`, `sfx`, `duels`, `noel`, `surprises`, `theme`, `nightFrom`, `nightTo`, `avoidRepeatGames`, `avoidRepeatPlayers`). Si una prueba los deja apagados, el siguiente script no oirá nada.
 8. **Cada animación nueva tiene ruta de movimiento reducido** y no corre en la vista previa de `/control` (`?preview=1`).
 
@@ -113,7 +113,7 @@ test/         draw, store, server, score y skits (node:test)
 
 ## Diseño en tres líneas
 
-Negro cacao en lo básico (verde pino de tarde y azul de noche con Navidad, ver arriba), texto blanco, dos voces pixel (Press Start 2P para lo que se juega, VT323 para lo que se lee, solo peso 400). Cero sombras, degradados, radios, vidrio, kickers ni iconos Unicode; pasos (`steps()`) en lugar de curvas, salvo la ruleta. El ámbar significa "esto cambió"; la terracota es solo de sprites (igual que el oro, el morado de Thanos y el rojo de objeto de los sucesos); el rojo y el verde de Navidad son solo decoración; verde y rojo de estado, solo para estado. Todo está explicado en `DESIGN.md`: léelo antes de cambiar un color, una fuente o una animación.
+Negro cacao en lo básico (verde pino de tarde y azul de noche con Navidad, ver arriba), texto blanco, dos voces pixel (Press Start 2P para lo que se juega, VT323 para lo que se lee, solo peso 400). Cero sombras, degradados, radios, vidrio, kickers ni iconos Unicode; pasos (`steps()`) salvo las ruletas y el carrusel de actividades. El ámbar `changed` significa "esto cambió"; los acentos de actividad (`juego`, `dinámica`, `reto`) y del podio se limitan a esos elementos. La terracota es solo de sprites (igual que el oro, el morado de Thanos y el rojo de objeto de los sucesos); el rojo y el verde de Navidad son decoración; verde y rojo de estado solo indican estado. Todo está explicado en `DESIGN.md`: léelo antes de cambiar un color, una fuente o una animación.
 
 Cosas que muerden:
 

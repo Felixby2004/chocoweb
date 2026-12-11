@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { SCENES, MAX_SLOTS, DUEL_KINDS, slotsOf } from '../public/js/shared.js';
+import { SCENES, MAX_SLOTS, DUEL_KINDS, slotsOf, normalizeActivityIcon } from '../public/js/shared.js';
 import { THEMES, DEFAULT_FROM, DEFAULT_TO, toMinutes } from '../public/js/palette.js';
 import { DrawError, pickGame, pickDraw, DUEL_CHANCE, secureRng } from './draw.js';
 
@@ -49,30 +49,31 @@ function seedState(now = Date.now()) {
     rev: 0,
     nextId: 1000,
     meta: { sample: true },
-    event: { name: 'Chocolatada de Sistemas', startsAt, tz: 'America/Lima' },
+    event: { name: 'Premios Sistemas', startsAt, tz: 'America/Lima' },
     scene: 'contador',
     itinerary: {
       current: -1,
       items: [
-        { id: 1, time: '09:00', title: 'Registro y bienvenida', note: '' },
-        { id: 2, time: '09:30', title: 'Apertura', note: '' },
-        { id: 3, time: '10:00', title: 'Juegos, ronda 1', note: '' },
-        { id: 4, time: '11:00', title: 'Chocolatada', note: '' },
-        { id: 5, time: '11:30', title: 'Juegos, ronda 2', note: '' },
-        { id: 6, time: '12:30', title: 'Premios Sistemas', note: '' },
-        { id: 7, time: '13:00', title: 'Cierre', note: '' },
+        { id: 1, time: '09:00', title: 'Registro y bienvenida', note: '', activityId: null, activityPending: false },
+        { id: 2, time: '09:30', title: 'Apertura', note: '', activityId: null, activityPending: false },
+        { id: 3, time: '10:00', title: 'Juegos, ronda 1', note: '', activityId: 1, activityPending: false },
+        { id: 4, time: '11:00', title: 'Chocolatada', note: '', activityId: null, activityPending: false },
+        { id: 5, time: '11:30', title: 'Juegos, ronda 2', note: '', activityId: null, activityPending: true },
+        { id: 6, time: '12:30', title: 'Premios Sistemas', note: '', activityId: null, activityPending: false },
+        { id: 7, time: '13:00', title: 'Cierre', note: '', activityId: null, activityPending: false },
       ],
     },
     participants,
     games: [
-      { id: 1, name: 'Mecanografía a contrarreloj', mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 3, played: false },
-      { id: 2, name: 'Depura el código', mode: 'teams', players: 6, teams: 2, perTeam: 3, points: 2, played: false },
-      { id: 3, name: 'Adivina el output', mode: 'ffa', players: 5, teams: 2, perTeam: 2, points: 2, played: false },
-      { id: 4, name: 'Pictionary de tecnología', mode: 'teams', players: 6, teams: 3, perTeam: 2, points: 2, played: false },
-      { id: 5, name: 'Preguntas de redes', mode: 'ffa', players: 3, teams: 2, perTeam: 2, points: 3, played: false },
+      { id: 1, name: 'Mecanografía a contrarreloj', type: 'juego', icon: 'keyboard', desc: '', format: 'draw', mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 3, pointsByPlace: [3], participationPoints: 0, durationMin: 0, materials: '', played: false },
+      { id: 2, name: 'Depura el código', type: 'juego', icon: 'bug', desc: '', format: 'draw', mode: 'teams', players: 6, teams: 2, perTeam: 3, points: 2, pointsByPlace: [2], participationPoints: 0, durationMin: 0, materials: '', played: false },
+      { id: 3, name: 'Adivina el output', type: 'reto', icon: 'terminal', desc: '', format: 'draw', mode: 'ffa', players: 5, teams: 2, perTeam: 2, points: 2, pointsByPlace: [2], participationPoints: 0, durationMin: 0, materials: '', played: false },
+      { id: 4, name: 'Pictionary de tecnología', type: 'juego', icon: 'brush', desc: '', format: 'draw', mode: 'teams', players: 6, teams: 3, perTeam: 2, points: 2, pointsByPlace: [2], participationPoints: 0, durationMin: 0, materials: '', played: false },
+      { id: 5, name: 'Preguntas de redes', type: 'reto', icon: 'network', desc: '', format: 'draw', mode: 'ffa', players: 3, teams: 2, perTeam: 2, points: 3, pointsByPlace: [3], participationPoints: 0, durationMin: 0, materials: '', played: false },
     ],
     settings: { ...SETTING_DEFAULTS, duels: true },
     draw: null,
+    draft: null,
     leaderboard: { top: 10 },
     prizes: [],
     log: [],
@@ -114,6 +115,31 @@ export class Store extends EventEmitter {
       s.settings.nightTo = DEFAULT_TO;
     }
     s.leaderboard ||= { top: 10 };
+    s.games ||= [];
+    s.draft ??= null;
+    s.itinerary ||= { current: -1, items: [] };
+    s.itinerary.items ||= [];
+    s.games = s.games.map((g) => {
+      const pointsByPlace = Array.isArray(g.pointsByPlace)
+        ? g.pointsByPlace.slice(0, 5).map((n) => int(n, 0, 100, 0))
+        : [int(g.points, 0, 100, 0)];
+      const type = ['juego', 'dinamica', 'reto'].includes(g.type) ? g.type : 'juego';
+      return {
+        ...g,
+        type,
+        icon: normalizeActivityIcon(g.icon, type),
+        desc: str(g.desc, 240),
+        format: g.format === 'open' ? 'open' : 'draw',
+        pointsByPlace: pointsByPlace.length ? pointsByPlace : [int(g.points, 0, 100, 0)],
+        participationPoints: int(g.participationPoints, 0, 100, 0),
+        durationMin: int(g.durationMin, 0, 1440, 0),
+        materials: str(g.materials, 240),
+      };
+    });
+    for (const it of s.itinerary.items) {
+      if (!Number.isInteger(it.activityId) || !s.games.some((g) => g.id === it.activityId)) it.activityId = null;
+      it.activityPending = !it.activityId && bool(it.activityPending);
+    }
     if (!SCENES.includes(s.scene)) s.scene = 'contador';
   }
 
@@ -142,7 +168,46 @@ export class Store extends EventEmitter {
   // Vista que se manda por el socket. La pantalla pública no recibe el historial de puntos.
   view({ control = false } = {}) {
     const { log, nextId, ...rest } = this.state;
-    return control ? { ...rest, log } : rest;
+    if (control) return { ...rest, log };
+    const { draft, ...publicState } = rest;
+    if (publicState.draw) {
+      if (publicState.draw.game.format === 'open' && !['published', 'result'].includes(publicState.draw.phase)) {
+        publicState.draw = null;
+        return publicState;
+      }
+      const { chosenBy, ...publicDraw } = publicState.draw;
+      publicState.draw = publicDraw;
+    }
+    return publicState;
+  }
+
+  transmitDraft() {
+    const draft = this.state.draft;
+    if (!draft) return false;
+    const previousDraw = this.state.draw;
+    const returnScene = this.state.scene === 'sorteo' && previousDraw?.phase === 'result'
+      ? previousDraw.returnScene
+      : this.state.scene;
+    const game = this.state.games.find((g) => g.id === draft.gameId);
+    if (!game) throw new CmdError('La actividad preparada ya no existe.');
+    const snapshot = { ...game, ...draft, id: game.id, name: game.name };
+    const seq = (this.state.draw?.seq ?? 0) + 1;
+    this.state.draw = {
+      seq,
+      phase: 'game',
+      chosenBy: draft.chosenBy,
+      returnScene,
+      gameStartedAt: this.now(),
+      playersStartedAt: null,
+      game: snapshot,
+      players: null,
+      tie: null,
+      winner: null,
+      result: null,
+    };
+    this.state.draft = null;
+    this.state.scene = 'sorteo';
+    return true;
   }
 
   apply(name, p = {}) {
@@ -174,19 +239,23 @@ export class Store extends EventEmitter {
     return entry;
   }
 
-  undoLast() {
-    const entry = this.state.log.pop();
-    if (!entry) throw new CmdError('No hay nada que deshacer.');
-    for (const c of entry.changes) {
-      const person = this.state.participants.find((x) => x.id === c.participantId);
-      if (person) person.points -= c.delta;
+  reverseEntries(entries) {
+    if (!entries.length) return;
+    const last = entries.at(-1);
+    for (const entry of entries) {
+      for (const change of entry.changes) {
+        const person = this.state.participants.find((x) => x.id === change.participantId);
+        if (person) person.points -= change.delta;
+      }
     }
-    if (entry.kind === 'draw' && entry.restore) {
+
+    for (const entry of entries) {
+      if (entry.kind !== 'draw' || !entry.restore) continue;
       const { gameId, playerIds } = entry.restore;
       const game = this.state.games.find((g) => g.id === gameId);
       if (game) game.played = entry.restore.gamePlayed;
       for (const id of playerIds) {
-        const person = this.state.participants.find((x) => x.id === id);
+        const person = this.state.participants.find((p) => p.id === id);
         if (person) person.played = false;
       }
       if (this.state.draw?.winner?.entryId === entry.id) {
@@ -194,13 +263,56 @@ export class Store extends EventEmitter {
         this.state.draw.winner = null;
       }
     }
-    return entry.label;
+
+    const draw = this.state.draw;
+    const drawSnapshot = draw?.result?.closeId && entries.some((entry) => entry.closeId === draw.result.closeId)
+      ? { phase: draw.phase, winner: structuredClone(draw.winner), result: structuredClone(draw.result) }
+      : last.restoreDrawState ?? null;
+    if (draw?.result?.closeId && entries.some((entry) => entry.closeId === draw.result.closeId)) {
+      draw.phase = draw.game.format === 'open' ? 'published' : 'players';
+      draw.winner = null;
+      draw.result = { ...draw.result, closeId: null, closedAt: null };
+    } else if (last.restoreDrawState && draw) {
+      draw.phase = last.restoreDrawState.phase;
+      draw.winner = structuredClone(last.restoreDrawState.winner);
+      draw.result = structuredClone(last.restoreDrawState.result);
+    }
+
+    const correctionGroup = entries.some((entry) => entry.closeId) ? this.#id() : null;
+    for (const entry of entries) {
+      this.state.log.push({
+        id: this.#id(),
+        ts: this.now(),
+        kind: 'correction',
+        label: `Corrección: ${entry.label}`,
+        changes: entry.changes.map((change) => ({ ...change, delta: -change.delta })),
+        closeId: correctionGroup,
+        undoOf: entry.id,
+        ...(entry.closeId ? { undoOfCloseId: entry.closeId } : {}),
+      });
+    }
+    if (drawSnapshot && correctionGroup) {
+      const correction = this.state.log.at(-1);
+      correction.restoreDrawState = drawSnapshot;
+    }
+    if (this.state.log.length > LIMITS.log) this.state.log.splice(0, this.state.log.length - LIMITS.log);
+    return last.label;
+  }
+
+  undoLast() {
+    const entry = this.state.log.at(-1);
+    if (!entry) throw new CmdError('No hay nada que deshacer.');
+    const entries = entry.closeId
+      ? this.state.log.filter((item) => item.closeId === entry.closeId)
+      : [entry];
+    return this.reverseEntries(entries);
   }
 }
 
 const COMMANDS = {
   'scene.set'({ scene }) {
     if (!SCENES.includes(scene)) throw new CmdError('Escena no válida.');
+    if (scene === 'sorteo') this.transmitDraft();
     this.state.scene = scene;
   },
 
@@ -231,13 +343,19 @@ const COMMANDS = {
     if (items.length > LIMITS.itinerary) throw new CmdError(`Máximo ${LIMITS.itinerary} actividades.`);
     const prev = this.state.itinerary;
     const currentId = prev.items[prev.current]?.id;
+    const gameIds = new Set(this.state.games.map((g) => g.id));
     const next = items
-      .map((it) => ({
-        id: Number.isInteger(it.id) ? it.id : this.state.nextId++,
-        time: str(it.time, 5),
-        title: str(it.title, 80),
-        note: str(it.note, 120),
-      }))
+      .map((it) => {
+        const activityId = Number.isInteger(it.activityId) && gameIds.has(it.activityId) ? it.activityId : null;
+        return {
+          id: Number.isInteger(it.id) ? it.id : this.state.nextId++,
+          time: str(it.time, 5),
+          title: str(it.title, 80),
+          note: str(it.note, 120),
+          activityId,
+          activityPending: !activityId && bool(it.activityPending),
+        };
+      })
       .filter((it) => it.title);
     for (const it of next) {
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(it.time)) throw new CmdError(`Hora no válida en "${it.title}". Usa HH:MM.`);
@@ -315,20 +433,37 @@ const COMMANDS = {
       const name = str(g.name, 60);
       if (!name) continue;
       const mode = g.mode === 'teams' ? 'teams' : 'ffa';
+      const pointsByPlace = Array.isArray(g.pointsByPlace)
+        ? g.pointsByPlace.slice(0, 5).map((n) => int(n, 0, 100, 0))
+        : [int(g.points, 0, 100, 1)];
+      const type = ['juego', 'dinamica', 'reto'].includes(g.type) ? g.type : 'juego';
       const game = {
         id: Number.isInteger(g.id) ? g.id : this.state.nextId++,
         name,
+        type,
+        icon: normalizeActivityIcon(g.icon, type),
+        desc: str(g.desc, 240),
+        format: g.format === 'open' ? 'open' : 'draw',
         mode,
         players: int(g.players, 1, MAX_SLOTS, 4),
         teams: int(g.teams, 2, 8, 2),
         perTeam: int(g.perTeam, 1, 8, 2),
-        points: int(g.points, 1, 100, 1),
+        points: pointsByPlace[0] ?? 0,
+        pointsByPlace: pointsByPlace.length ? pointsByPlace : [0],
+        participationPoints: int(g.participationPoints, 0, 100, 0),
+        durationMin: int(g.durationMin, 0, 1440, 0),
+        materials: str(g.materials, 240),
         played: old.get(g.id)?.played ?? false,
       };
-      if (slotsOf(game) > MAX_SLOTS) throw new CmdError(`"${name}" necesita más de ${MAX_SLOTS} jugadores.`);
+      if (game.format === 'draw' && slotsOf(game) > MAX_SLOTS) throw new CmdError(`"${name}" necesita más de ${MAX_SLOTS} jugadores.`);
       next.push(game);
     }
     this.state.games = next;
+    // Si se quita una actividad del catálogo, el bloque del itinerario deja de apuntar a ella.
+    const ids = new Set(next.map((g) => g.id));
+    for (const it of this.state.itinerary.items) {
+      if (it.activityId && !ids.has(it.activityId)) it.activityId = null;
+    }
     this.state.meta.sample = false;
   },
 
@@ -360,6 +495,44 @@ const COMMANDS = {
   },
 
   // Paso 1: sale la ruleta del juego.
+  'draw.prepare'({ gameId, mode, format, players, teams, perTeam } = {}) {
+    const { games, settings, participants } = this.state;
+    if (this.state.draw && this.state.draw.phase !== 'result') {
+      throw new CmdError('Ya hay una actividad transmitida. Ciérrala o cancélala antes de preparar otra.');
+    }
+    let game;
+    let chosenBy;
+    if (gameId === null || gameId === undefined || gameId === 'random') {
+      game = pickGame(games, { avoidRepeat: settings.avoidRepeatGames, rng: this.rng });
+      chosenBy = 'random';
+    } else {
+      game = games.find((g) => g.id === Number(gameId));
+      if (!game) throw new CmdError('Actividad no encontrada.');
+      chosenBy = 'manual';
+    }
+    const selectedFormat = format === 'open' ? 'open' : format === 'draw' ? 'draw' : game.format;
+    const selected = {
+      format: selectedFormat,
+      mode: mode === 'teams' ? 'teams' : mode === 'ffa' ? 'ffa' : game.mode,
+      players: int(players, 1, MAX_SLOTS, game.players),
+      teams: int(teams, 2, 8, game.teams),
+      perTeam: int(perTeam, 1, 8, game.perTeam),
+    };
+    const activity = { ...game, ...selected };
+    if (selectedFormat === 'draw') {
+      const need = slotsOf(activity);
+      const present = participants.filter((p) => p.present).length;
+      if (present < need) throw new CmdError(`"${game.name}" necesita ${need} jugadores y hay ${present} presentes.`);
+      if (need > MAX_SLOTS) throw new CmdError(`"${game.name}" necesita más de ${MAX_SLOTS} jugadores.`);
+    }
+    this.state.draft = {
+      gameId: game.id,
+      chosenBy,
+      ...selected,
+      preparedAt: this.now(),
+    };
+  },
+
   'draw.game'({ gameId }) {
     const { games, settings } = this.state;
     let game;
@@ -377,12 +550,15 @@ const COMMANDS = {
     this.state.draw = {
       seq,
       phase: 'game',
+      chosenBy: gameId === null || gameId === undefined || gameId === 'random' ? 'random' : 'manual',
+      returnScene: this.state.scene,
       gameStartedAt: this.now(),
       playersStartedAt: null,
       game: { ...game },
       players: null,
       tie: null,
       winner: null,
+      result: null,
     };
     this.state.scene = 'sorteo';
   },
@@ -392,6 +568,7 @@ const COMMANDS = {
   'draw.players'({ tie, duel } = {}) {
     const d = this.state.draw;
     if (!d || d.phase === 'result') throw new CmdError('Primero sortea un juego.');
+    if (d.game.format === 'open') throw new CmdError('Las actividades abiertas no sortean jugadores.');
     const asked = tie === true || DUEL_KINDS.includes(duel);
     const { players, tie: found } = pickDraw(this.state.participants, d.game, {
       avoidPlayed: this.state.settings.avoidRepeatPlayers,
@@ -405,6 +582,151 @@ const COMMANDS = {
     d.seq += 1;
     d.playersStartedAt = this.now();
     this.state.scene = 'sorteo';
+  },
+
+  'draw.publish'() {
+    const d = this.state.draw;
+    if (!d || d.game.format !== 'open' || d.phase !== 'game') {
+      throw new CmdError('Primero transmite una actividad abierta.');
+    }
+    d.phase = 'published';
+    d.publishedAt = this.now();
+    this.state.scene = 'sorteo';
+  },
+
+  'draw.cancel'() {
+    const d = this.state.draw;
+    if (!this.state.draft && !d) throw new CmdError('No hay actividad que cancelar.');
+    const returnScene = d?.returnScene;
+    const hadPublicDraw = Boolean(d);
+    this.state.draft = null;
+    if (hadPublicDraw) {
+      this.state.draw = null;
+      this.state.scene = returnScene && SCENES.includes(returnScene) ? returnScene : 'contador';
+    }
+  },
+
+  'draw.redraw'({ gameId } = {}) {
+    const previousDraw = this.state.draw;
+    const previousDraft = this.state.draft;
+    this.state.draw = null;
+    this.state.draft = null;
+    try {
+      COMMANDS['draw.prepare'].call(this, { gameId });
+    } catch (err) {
+      this.state.draw = previousDraw;
+      this.state.draft = previousDraft;
+      throw err;
+    }
+  },
+
+  'draw.close'({ placements, pointsByPlace, participationPoints, participantIds } = {}) {
+    const d = this.state.draw;
+    if (!d || !['players', 'published'].includes(d.phase)) throw new CmdError('La actividad todavía no está lista para cerrar.');
+    if (!Array.isArray(placements) || !placements.some((p) => Number(p.place) === 1)) {
+      throw new CmdError('Registra al menos un primer puesto antes de cerrar.');
+    }
+    if (d.phase === 'players' && !d.players?.length) throw new CmdError('No hay participantes sorteados.');
+    const table = Array.isArray(pointsByPlace)
+      ? pointsByPlace.slice(0, 5).map((n) => int(n, 0, 100, 0))
+      : d.game.pointsByPlace;
+    const allowed = new Set(d.game.format === 'draw'
+      ? d.players.map((p) => p.participantId)
+      : (Array.isArray(participantIds) ? participantIds : []).filter((id) => this.state.participants.some((p) => p.id === id && p.present)));
+    if (!allowed.size) throw new CmdError('Selecciona quiénes participaron en la actividad.');
+    const resolved = [];
+    const occupied = new Map();
+    for (const raw of placements) {
+      const place = int(raw.place, 1, 5, 0);
+      if (!place) throw new CmdError('Puesto no válido.');
+      let ids = [];
+      let team = null;
+      if (d.game.mode === 'teams' && d.game.format === 'draw') {
+        team = int(raw.team, 0, d.game.teams - 1, -1);
+        if (team < 0) throw new CmdError('Equipo no válido.');
+        ids = d.players.filter((p) => p.team === team).map((p) => p.participantId);
+      } else {
+        ids = Array.isArray(raw.participantIds) ? raw.participantIds : [];
+      }
+      if (!ids.length || ids.some((id) => !allowed.has(id))) throw new CmdError('El puesto incluye a alguien que no participó.');
+      for (const id of ids) {
+        const prior = occupied.get(id);
+        if (prior !== undefined && prior !== place) throw new CmdError('Una persona no puede ocupar dos puestos distintos.');
+        occupied.set(id, place);
+      }
+      resolved.push({ place, participantIds: [...new Set(ids)], team });
+    }
+    const uniqueByPlace = new Map();
+    for (const placement of resolved) {
+      const existing = uniqueByPlace.get(placement.place);
+      if (existing) {
+        existing.participantIds = [...new Set([...existing.participantIds, ...placement.participantIds])];
+      } else {
+        uniqueByPlace.set(placement.place, { ...placement });
+      }
+    }
+    resolved.splice(0, resolved.length, ...uniqueByPlace.values());
+    const first = resolved.find((p) => p.place === 1);
+    const closeId = this.state.nextId++;
+    const closeLabel = d.game.name;
+    const placeNames = ['1.º', '2.º', '3.º', '4.º', '5.º'];
+    for (const placement of resolved) {
+      const points = table[placement.place - 1] ?? 0;
+      if (!points) continue;
+      for (const id of placement.participantIds) {
+        const person = this.state.participants.find((p) => p.id === id);
+        this.award([{ participantId: id, delta: points }], `${closeLabel} · ${placeNames[placement.place - 1]}`, 'game', {
+          gameId: d.game.id, closeId, place: placement.place,
+        });
+        if (person) person.played = true;
+      }
+    }
+    const entryParticipants = [...allowed];
+    const participation = int(participationPoints, 0, 100, d.game.participationPoints);
+    if (participation) {
+      for (const id of entryParticipants) {
+        const person = this.state.participants.find((p) => p.id === id);
+        this.award([{ participantId: id, delta: participation }], `${closeLabel} · participación`, 'game', {
+          gameId: d.game.id, closeId, place: null,
+        });
+      }
+    }
+    for (const id of entryParticipants) {
+      const person = this.state.participants.find((p) => p.id === id);
+      if (person) person.played = true;
+    }
+    const game = this.state.games.find((g) => g.id === d.game.id);
+    if (game) game.played = true;
+    d.phase = 'result';
+    d.winner = {
+      type: first.team === null ? 'player' : 'team',
+      team: first.team,
+      participantIds: first.participantIds,
+      points: table[0] ?? 0,
+      entryId: this.state.log.findLast?.((e) => e.closeId === closeId)?.id ?? null,
+    };
+    d.result = {
+      placements: resolved,
+      participantIds: entryParticipants,
+      pointsByPlace: table,
+      participationPoints: participation,
+      closeId,
+      closedAt: this.now(),
+    };
+  },
+
+  'draw.undoClose'() {
+    const closeId = this.state.draw?.result?.closeId;
+    if (!closeId) throw new CmdError('No hay un cierre que deshacer.');
+    const entries = this.state.log.filter((e) => e.closeId === closeId);
+    const label = this.reverseEntries(entries);
+    const d = this.state.draw;
+    if (!entries.length) {
+      d.phase = d.game.format === 'open' ? 'published' : 'players';
+      d.winner = null;
+      d.result = { ...d.result, closeId: null, closedAt: null };
+    }
+    return label;
   },
 
   'draw.winner'({ type, participantId, team }) {
@@ -445,10 +767,6 @@ const COMMANDS = {
     };
   },
 
-  'draw.close'() {
-    this.state.draw = null;
-  },
-
   'leaderboard.set'({ top }) {
     this.state.leaderboard.top = int(top, 3, 15, 10);
   },
@@ -465,6 +783,16 @@ const COMMANDS = {
 
   'points.undo'() {
     this.undoLast();
+  },
+
+  'points.adjust'({ id, delta, note } = {}) {
+    const d = int(delta, -100, 100, 0);
+    if (!d) throw new CmdError('El ajuste debe ser distinto de 0 y estar entre -100 y 100.');
+    const reason = str(note, 120);
+    if (!reason) throw new CmdError('Escribe el motivo del ajuste.');
+    const person = this.state.participants.find((p) => p.id === id);
+    if (!person) throw new CmdError('Participante no encontrado.');
+    this.award([{ participantId: id, delta: d }], `Ajuste manual: ${reason}`, 'manual', { note: reason });
   },
 
   'prizes.set'({ items }) {

@@ -1,11 +1,11 @@
 import { connect } from '/js/socket.js';
-import { $, $$, html, mount, split, pad2, toLocalInput, esc } from '/js/dom.js';
-import { SCENES, SCENE_LABEL, SPIN, DUELS, DUEL_KINDS, DUEL, hex, modeText, playersSettleMs, teamLetter } from '/js/shared.js';
+import { $, $$, html, mount, dayText, split, pad2, toLocalInput, esc, activityIcon } from '/js/dom.js';
+import { SCENES, SCENE_LABEL, SPIN, DUELS, DUEL_KINDS, DUEL, ACTIVITY_ICONS, ACTIVITY_ICON_KEYS, normalizeActivityIcon, activityTypeKey, activityTypeLabel, hex, modeText, playersSettleMs, teamLetter, secondsUntil } from '/js/shared.js';
 
 const TABS = [
   ['contador', 'Contador'],
   ['itinerario', 'Itinerario'],
-  ['sorteo', 'Sorteo'],
+  ['sorteo', 'Actividades'],
   ['leaderboard', 'Leaderboard'],
   ['premios', 'Premios Sistemas'],
   ['datos', 'Datos'],
@@ -21,6 +21,7 @@ const ui = {
   dirty: false,
   gameSel: 'random',
   duelSel: 'random',
+  transmitUntil: 0,
   filter: '',
   timer: null,
 };
@@ -72,6 +73,20 @@ async function run(name, payload, okText) {
   }
 }
 
+async function requestScene(scene) {
+  if (scene === 'sorteo' && state.draft) {
+    if (ui.transmitUntil < Date.now()) {
+      ui.transmitUntil = Date.now() + 4000;
+      say('Hay un sorteo preparado. Vuelve a pulsar Actividades / Sorteo en 4 segundos para transmitirlo.');
+      return false;
+    }
+  }
+  ui.transmitUntil = 0;
+  const transmitting = scene === 'sorteo' && Boolean(state.draft);
+  selectTab(scene);
+  return run('scene.set', { scene }, transmitting ? 'Sorteo transmitido a la sala.' : `En pantalla: ${SCENE_LABEL[scene]}.`);
+}
+
 // ---------- barra, pestañas, remoto ----------
 
 function renderBar() {
@@ -93,7 +108,8 @@ function renderRemote() {
   }
   mount($('#scenes'), html`${SCENES.map((s, i) => {
     const on = state.scene === s;
-    return html`<button class="scene-row ${on ? 'is-cursor' : ''}" data-act="scene" data-scene="${s}" aria-pressed="${on}"><span class="addr">${i + 1}</span><span>${SCENE_LABEL[s]}</span><span class="tag">${on ? 'en pantalla' : ''}</span></button>`;
+    const prepared = s === 'sorteo' && state.draft;
+    return html`<button class="scene-row ${on ? 'is-cursor' : ''}" data-act="scene" data-scene="${s}" aria-pressed="${on}"><span class="addr">${i + 1}</span><span>${s === 'sorteo' ? 'Actividades / Sorteo' : SCENE_LABEL[s]}</span><span class="tag">${prepared ? 'transmitir borrador' : on ? 'en pantalla' : ''}</span></button>`;
   })}`);
   const { music, sfx } = state.settings;
   const mb = $('#music');
@@ -146,6 +162,7 @@ const head = (title, scene) => html`<header class="panel-head"><h2>${title}</h2>
 function renderPanel() {
   clearTimeout(ui.timer);
   const fn = PANELS[ui.tab];
+  panel.dataset.panel = ui.tab;
   mount(panel, fn());
   panel.setAttribute('aria-labelledby', `tab-${ui.tab}`);
   ui.dirty = false;
@@ -181,7 +198,10 @@ function updateReadout() {
   const hms = `${t.d ? `${t.d} d ` : ''}${pad2(t.h)}:${pad2(t.m)}:${pad2(t.s)}`;
   el.innerHTML = `${t.sign > 0 ? '' : '+'}${esc(hms)}<small>${t.sign > 0 ? 'Falta para el inicio' : 'Transcurrido desde el inicio'}</small>`;
 }
-setInterval(updateReadout, 500);
+setInterval(() => {
+  updateReadout();
+  updateItineraryReadout();
+}, 500);
 
 function panelContador() {
   const ev = state.event;
@@ -201,98 +221,188 @@ function panelContador() {
 
 // ---- itinerario ----
 
+function itActivityChip(it) {
+  const game = it.activityId ? state.games.find((g) => g.id === it.activityId) : null;
+  if (game) return html`<span class="it-chip">${game.name}</span>`;
+  if (it.activityPending) return html`<span class="it-chip is-pending">por sortear</span>`;
+  return '';
+}
+
 function panelItinerario() {
   const { items, current } = state.itinerary;
+  const date = dayText(state.event.startsAt, state.event.tz) || 'Fecha por definir';
+  const cur = items[current];
+  const linked = cur?.activityId ? state.games.find((g) => g.id === cur.activityId) : null;
+  const canStart = !!cur && (!!linked || cur.activityPending);
+  const startLabel = !cur ? 'Sin bloque actual' : canStart ? 'Iniciar actividad' : 'Sin actividad';
+  const startAria = linked ? `Iniciar actividad: ${linked.name}` : cur?.activityPending ? 'Iniciar la actividad de este bloque' : '';
+  const nextIndex = current < 0 ? 0 : current + 1;
+  const nextItem = items[nextIndex];
+  const diff = nextItem ? secondsUntil(nextItem.time, state.event.tz, sock.now()) : null;
+  const late = diff !== null && diff < 0;
+  const eta = diff === null ? null : split(Math.abs(diff) * 1000);
+  const etaText = eta ? `${pad2(eta.h)}:${pad2(eta.m)}:${pad2(eta.s)}` : '--:--:--';
+  const etaLabel = !nextItem ? 'Último bloque' : late ? (current < 0 ? 'Primer bloque' : 'Siguiente bloque') : current < 0 ? 'Primer bloque en' : 'Siguiente bloque en';
+  const progress = items.length && current >= 0 ? (current + 1) / items.length : 0;
   const rows = items.map((it, i) => {
     const on = i === current;
-    return html`<li class="row has-ops ${on ? 'is-cursor' : ''}"><span class="addr">${it.time}</span><span class="what"><b>${it.title}</b>${it.note ? html`<small>${it.note}</small>` : ''}</span><span class="tag">${on ? 'ahora' : i === current + 1 && current >= 0 ? 'siguiente' : ''}</span><span class="ops"><button class="btn btn-sm" data-act="it-set" data-i="${i}" ${on ? 'disabled' : ''}>Marcar ahora</button></span></li>`;
+    const tag = on ? 'ahora' : i === nextIndex ? 'siguiente' : '';
+    return html`<li class="row has-ops it-row ${on ? 'is-cursor' : ''}">
+      <span class="addr">${it.time}</span>
+      <span class="what"><b>${it.title}</b>${it.note ? html`<small>${it.note}</small>` : ''}${itActivityChip(it)}</span>
+      <span class="tag">${tag}</span>
+      <span class="ops"><button class="btn btn-sm" data-act="it-set" data-i="${i}" ${on ? 'disabled' : ''}>Marcar ahora</button></span>
+    </li>`;
   });
-  return html`${head('Itinerario', 'itinerario')}
+  return html`${head('Itinerario en vivo', 'itinerario')}
+    <div class="it-meta"><span>${date}</span><span>${items.length ? (current < 0 ? `sin bloque actual · ${items.length} bloques` : `bloque ${pad2(current + 1)} / ${pad2(items.length)}`) : 'sin bloques'}</span></div>
     <div class="toolbar">
       <button class="btn" data-act="it-prev" ${current <= 0 ? 'disabled' : ''}>Anterior</button>
-      <button class="btn btn-primary" data-act="it-next" ${current >= items.length - 1 ? 'disabled' : ''}>${current < 0 ? 'Empezar' : 'Siguiente'}</button>
+      <button class="btn ${current < 0 ? 'btn-primary' : ''}" data-act="it-next" ${current >= items.length - 1 ? 'disabled' : ''}>${current < 0 ? 'Empezar' : 'Siguiente'}</button>
+      <button class="btn ${canStart ? 'btn-primary' : 'btn-quiet'} ${cur?.activityPending && !linked ? 'is-pulse' : ''}" data-act="it-start" ${canStart ? '' : 'disabled'} ${startAria ? html`title="${startAria}" aria-label="${startAria}"` : ''}>${startLabel}</button>
       <button class="btn btn-quiet" data-act="it-clear" ${current < 0 ? 'disabled' : ''}>Quitar marca</button>
     </div>
+    <div class="it-eta"><span data-it-eta-label>${etaLabel}</span> <b data-it-eta class="${late ? 'is-late' : ''}">${etaText}</b></div>
+    <div class="it-progress" aria-hidden="true"><i style="transform:scaleX(${progress})"></i></div>
     ${items.length ? html`<ol class="dump">${rows}</ol>` : html`<p class="empty">No hay actividades. Agrégalas en Datos.</p>`}`;
+}
+
+function updateItineraryReadout() {
+  if (!state || ui.tab !== 'itinerario') return;
+  const eta = $('[data-it-eta]');
+  if (!eta) return;
+  const { items, current } = state.itinerary;
+  const item = items[current < 0 ? 0 : current + 1];
+  const label = $('[data-it-eta-label]');
+  if (!item) {
+    if (label) label.textContent = 'Último bloque';
+    eta.textContent = '--:--:--';
+    eta.classList.remove('is-late');
+    return;
+  }
+  const diff = secondsUntil(item.time, state.event.tz, sock.now());
+  const late = diff < 0;
+  const t = split(Math.abs(diff) * 1000);
+  if (label) label.textContent = late ? (current < 0 ? 'Primer bloque' : 'Siguiente bloque') : current < 0 ? 'Primer bloque en' : 'Siguiente bloque en';
+  eta.textContent = `${pad2(t.h)}:${pad2(t.m)}:${pad2(t.s)}`;
+  eta.classList.toggle('is-late', late);
 }
 
 // ---- sorteo ----
 
+const placementLimit = (d) => d.game.format === 'draw' && d.game.mode === 'teams'
+  ? Math.min(5, d.game.teams)
+  : 5;
+
+const placementField = (d, candidates, place) => d.game.format === 'draw' && d.game.mode === 'teams'
+  ? html`<label class="field" data-place-row><span>${place}.º puesto (equipo)</span><select data-place-team="${place}" ${place === 1 ? 'required' : ''}><option value="">Sin registrar</option>${Array.from({ length: d.game.teams }, (_, team) => html`<option value="${team}">Equipo ${teamLetter(team)}</option>`)}</select></label>`
+  : html`<label class="field" data-place-row><span>${place}.º puesto${place > 1 ? ' (opcional)' : ''}</span><select data-place="${place}" multiple ${place === 1 ? 'required' : ''}>${candidates.map((p) => html`<option value="${p.participantId ?? p.id}">${p.name}</option>`)}</select><small class="help">Puedes elegir varias personas para empates o grupos.</small></label>`;
+
+function syncPlacementFields(form, count) {
+  const d = state.draw;
+  if (!form || !d) return;
+  const max = Number(form.dataset.maxPlaces);
+  const desired = Math.max(1, Math.min(max, Number(count) || 1));
+  const candidates = d.game.format === 'draw'
+    ? d.players ?? []
+    : state.participants.filter((p) => p.present);
+  const grid = $('.placement-grid', form);
+  let fields = $$('[data-place-row]', grid);
+  while (fields.length < desired) {
+    grid.insertAdjacentHTML('beforeend', placementField(d, candidates, fields.length + 1).s);
+    fields = $$('[data-place-row]', grid);
+  }
+  while (fields.length > desired) {
+    fields.at(-1).remove();
+    fields = $$('[data-place-row]', grid);
+  }
+  $('[data-act="place-add"]', form).hidden = fields.length >= max;
+  $('[data-act="place-remove"]', form).hidden = fields.length <= 1;
+}
+
 function panelSorteo() {
-  const { games, participants, settings, draw: d } = state;
-  const now = sock.now();
-  const present = participants.filter((p) => p.present).length;
-  const played = participants.filter((p) => p.played).length;
+  const { games, participants, settings, draw: d, draft } = state;
+  const present = participants.filter((p) => p.present);
   const gamesLeft = games.filter((g) => !g.played).length;
-  const gameLanded = d && now >= d.gameStartedAt + SPIN.game;
+  const selected = games.find((g) => String(g.id) === String(ui.gameSel));
+  const activity = d?.game ?? (draft ? games.find((g) => g.id === draft.gameId) : null);
+  const now = sock.now();
+  const gameLanded = d && d.phase === 'game' && now >= d.gameStartedAt + SPIN.game;
   const playersLanded = d?.players && now >= d.playersStartedAt + playersSettleMs(d);
-  const tie = d?.tie ?? null;
 
   const opts = html`<option value="random" ${ui.gameSel === 'random' ? 'selected' : ''}>Al azar (${gamesLeft} sin jugar)</option>${games.map(
-    (g) => html`<option value="${g.id}" ${String(ui.gameSel) === String(g.id) ? 'selected' : ''}>${g.name} · ${modeText(g)}${g.played ? ' · jugado' : ''}</option>`,
+    (g) => html`<option value="${g.id}" ${String(ui.gameSel) === String(g.id) ? 'selected' : ''}>${g.name} · ${g.type} · ${g.format === 'open' ? 'abierta' : modeText(g)}${g.played ? ' · ya salió' : ''}</option>`,
   )}`;
+  const summary = activity
+    ? html`<ol class="dump activity-summary"><li class="row is-cursor" data-type="${activityTypeKey(activity.type)}"><span class="addr">${hex(activity.id)}</span><span class="what"><b>${activity.name}</b><small><span class="activity-kind" data-type="${activityTypeKey(activity.type)}">${activityTypeLabel(activity.type)}</span> · ${activity.format === 'open' ? 'participación abierta' : modeText(activity)} · ${activity.pointsByPlace?.join(', ') ?? activity.points} puntos por puesto</small>${activity.desc ? html`<small>${activity.desc}</small>` : ''}</span><span class="tag">${draft ? 'borrador privado' : d?.phase === 'game' ? gameLanded ? 'salió' : 'girando' : d?.phase === 'published' ? 'publicada' : d?.phase === 'result' ? 'resultado' : 'en curso'}</span></li></ol>`
+    : '';
 
-  let summary = '';
-  if (d) {
-    const g = d.game;
-    summary = html`<ol class="dump"><li class="row is-cursor"><span class="addr">${hex(g.id)}</span><span class="what"><b>${g.name}</b><small>${modeText(g)} · ${g.points} ${g.points === 1 ? 'punto' : 'puntos'}</small></span><span class="tag">${d.phase === 'game' ? (gameLanded ? 'salió' : 'girando') : 'juego'}</span></li></ol>`;
-  }
+  const placeLimit = d ? placementLimit(d) : 1;
+  const placeCount = Math.max(1, Math.min(placeLimit, activity?.pointsByPlace?.length ?? 1));
+  const candidates = d?.game.format === 'draw'
+    ? d.players ?? []
+    : present.filter((p) => p.present);
+  const placementFields = d
+    ? Array.from({ length: placeCount }, (_, i) => placementField(d, candidates, i + 1))
+    : [];
 
-  const tieOpen = Boolean(tie) && !playersLanded;
-  let playersBlock = '';
-  if (d?.players) {
-    let groups;
-    if (d.game.mode === 'teams') {
-      groups = Array.from({ length: d.game.teams }, (_, t) => {
-        const members = d.players.filter((p) => p.team === t);
-        const won = d.winner?.type === 'team' && d.winner.team === t;
-        return html`<section class="team"><div class="team-head"><b>Equipo ${teamLetter(t)}</b>${d.phase === 'players' ? html`<button class="btn btn-sm btn-primary" data-act="win-team" data-team="${t}" ${playersLanded ? '' : 'disabled'}>Ganó el equipo ${teamLetter(t)}</button>` : won ? html`<span class="award">+${d.winner.points} c/u</span>` : ''}</div><ul>${members.map((p) => html`<li class="row"><span class="addr">${hex(p.participantId)}</span><span class="what"><b>${tieOpen && tie.slot === p.slot ? `${tie.a.name} vs ${tie.b.name}` : p.name}</b></span><span class="tag">${tie?.slot === p.slot ? (tieOpen ? 'duelo' : 'ganó el duelo') : ''}</span></li>`)}</ul></section>`;
-      });
-    } else {
-      groups = html`<ol class="dump">${d.players.map((p) => {
-        const won = d.winner?.participantIds.includes(p.participantId);
-        const dueling = tieOpen && tie.slot === p.slot;
-        return html`<li class="row has-ops ${won ? 'is-cursor' : ''}"><span class="addr">${dueling ? '' : hex(p.participantId)}</span><span class="what"><b>${dueling ? `${tie.a.name} vs ${tie.b.name}` : p.name}</b>${tie?.slot === p.slot ? html`<small>${dueling ? `Desempate: ${DUELS[tie.duel].label.toLowerCase()}` : `Ganó el duelo a ${tie[tie.winner === 'a' ? 'b' : 'a'].name}`}</small>` : ''}</span><span class="tag">${won ? `+${d.winner.points}` : ''}</span><span class="ops">${d.phase === 'players' ? html`<button class="btn btn-sm" data-act="win-player" data-id="${p.participantId}" ${playersLanded ? '' : 'disabled'}>Ganó</button>` : ''}</span></li>`;
-      })}</ol>`;
-    }
-    playersBlock = html`${groups}${d.phase === 'result' ? html`<p class="help">${state.log.at(-1)?.label ?? 'Ganador registrado.'} Ya sumó en el Leaderboard.</p>` : ''}`;
-  }
+  const participantList = d?.game.format === 'open'
+    ? html`<div class="section"><h3>Participantes</h3><div class="choices">${present.map((p) => html`<label class="check"><input type="checkbox" data-open-participant="${p.id}" checked>${p.name}</label>`)}</div></div>`
+    : '';
+  const winnerSummary = d?.result
+    ? html`<ol class="dump">${d.result.placements.map((p) => html`<li class="row"><span class="addr">${p.place}.º</span><span class="what"><b>${p.team === null ? p.participantIds.map((id) => participants.find((person) => person.id === id)?.name).filter(Boolean).join(', ') : `Equipo ${teamLetter(p.team)}`}</b></span><span class="tag">+${d.result.pointsByPlace[p.place - 1] ?? 0}</span></li>`)}</ol><p class="help">${d.result.participationPoints ? `+${d.result.participationPoints} por participación.` : ''} Se actualizaron los puntajes del Leaderboard.</p>`
+    : '';
 
-  return html`${head('Sorteo', 'sorteo')}
-    <p class="pool"><span>${present} presentes</span><span>${played} ya jugaron</span><span>${games.length} juegos, ${gamesLeft} sin jugar</span></p>
-    <div class="section">
-      <h3>Juego</h3>
+  return html`${head('Actividades', 'sorteo')}
+    <p class="pool activity-stats"><span>${present.length} presentes</span><span>${participants.filter((p) => p.played).length} ya participaron</span><span>${games.length} actividades · ${gamesLeft} sin jugar</span></p>
+    <div class="section activity-preparation">
+      <h3>Preparar sorteo</h3>
       <div class="pick">
-        <select data-pick="game" aria-label="Juego a sortear">${opts}</select>
-        <button class="btn btn-primary" data-act="draw-game">${d ? 'Sortear otro juego' : 'Sortear juego'}</button>
+        <select data-pick="game" aria-label="Actividad a preparar">${opts}</select>
+        <button class="btn btn-primary" data-act="draw-prepare" ${draft || (d && d.phase !== 'result') ? 'disabled' : ''}>Preparar en privado</button>
       </div>
+      ${selected ? html`<div class="prepare-options" data-format="${selected.format}">
+        <label class="field"><span>Participación</span><select data-prepare="format"><option value="draw" ${selected.format !== 'open' ? 'selected' : ''}>Sortear jugadores</option><option value="open" ${selected.format === 'open' ? 'selected' : ''}>Abierta</option></select></label>
+        <label class="field"><span>Formato</span><select data-prepare="mode"><option value="ffa" ${selected.mode !== 'teams' ? 'selected' : ''}>Individual</option><option value="teams" ${selected.mode === 'teams' ? 'selected' : ''}>Equipos</option></select></label>
+        <label class="field"><span>Jugadores</span><input type="number" data-prepare="players" min="1" max="16" value="${selected.players}"></label>
+        <label class="field"><span>Equipos</span><input type="number" data-prepare="teams" min="2" max="8" value="${selected.teams}"></label>
+        <label class="field"><span>Por equipo</span><input type="number" data-prepare="perTeam" min="1" max="8" value="${selected.perTeam}"></label>
+      </div>` : ''}
+      ${draft ? html`<p class="notice-inline">Preparado: ${activity.name}. La sala sigue viendo ${SCENE_LABEL[state.scene]}.</p><p id="transmit-help" class="help">Para transmitirlo, pulsa dos veces Actividades / Sorteo en “Mostrar en pantalla”.</p><button class="btn btn-quiet" data-act="draw-cancel">Descartar borrador</button>` : ''}
       ${summary}
     </div>
-    ${d ? html`<div class="section">
-      <h3>Jugadores</h3>
-      <div class="toolbar">
-        ${d.phase === 'result'
-          ? html`<button class="btn btn-primary" data-act="draw-close">Cerrar sorteo</button>`
-          : html`<button class="btn btn-primary" data-act="draw-players" ${gameLanded ? '' : 'disabled'}>${d.players ? 'Repetir jugadores' : 'Sortear jugadores'}</button><button class="btn btn-quiet" data-act="draw-close">Cerrar sin ganador</button>`}
-      </div>
-      ${!gameLanded ? html`<p class="help">La ruleta del juego sigue girando en la sala.</p>` : d.players && !playersLanded ? html`<p class="help">${tie ? 'Hay un desempate: cuando terminen las ruletas, sale el duelo a pantalla completa y después se decide el cupo. ' : 'Las ruletas siguen girando en la sala. '}Los botones de ganador se activan cuando todo se detiene.</p>` : ''}
-      ${playersBlock}
+    ${d ? html`<div class="section activity-current">
+      <h3>${d.game.format === 'open' ? 'Actividad publicada' : 'Participación y resultado'}</h3>
+      ${d.game.format === 'open'
+        ? d.phase === 'game'
+          ? html`<p class="help">La actividad está preparada, pero todavía no se muestra en la sala.</p><button class="btn btn-primary" data-act="draw-publish">Publicar actividad</button>`
+          : html`<p class="help">La actividad ya está publicada en la sala. Marca quiénes participaron y registra sus puestos al cerrar.</p>`
+        : d.phase === 'game'
+          ? html`<p class="help">${gameLanded ? 'La actividad ya salió en la sala.' : 'La ruleta de actividad sigue girando.'}</p><button class="btn btn-primary" data-act="draw-players" ${gameLanded ? '' : 'disabled'}>Sortear y transmitir jugadores</button>`
+          : html`<ol class="dump">${(d.players ?? []).map((p) => html`<li class="row"><span class="addr">${hex(p.participantId)}</span><span class="what"><b>${p.name}</b></span><span class="tag">${d.game.mode === 'teams' ? `Equipo ${teamLetter(p.team)}` : ''}</span></li>`)}</ol>`}
+      ${d.phase === 'result' ? winnerSummary : d.game.format === 'open' && d.phase === 'game' ? '' : html`<form data-form="close" class="section" data-max-places="${placeLimit}">
+        ${participantList}
+        <h3>Registrar puestos y puntajes</h3>
+        <div class="placement-grid">${placementFields}</div>
+        <div class="toolbar">
+          <button class="btn btn-sm" type="button" data-act="place-add" ${placeCount >= placeLimit ? 'hidden' : ''}>Agregar puesto</button>
+          <button class="btn btn-sm btn-quiet" type="button" data-act="place-remove" ${placeCount <= 1 ? 'hidden' : ''}>Quitar último puesto</button>
+        </div>
+        <label class="field"><span>Puntos por puesto (1.º a 5.º, separados por coma)</span><input type="text" data-points-by-place value="${(d.game.pointsByPlace ?? [d.game.points]).join(',')}" aria-label="Puntos por puesto"></label>
+        <label class="field"><span>Puntos por participación</span><input type="number" data-participation-points min="0" max="100" value="${d.game.participationPoints ?? 0}"></label>
+        <button class="btn btn-primary" type="submit" ${d.phase === 'game' || (d.game.format === 'draw' && !d.players) || (d.players && !playersLanded) ? 'disabled' : ''}>Cerrar y sumar</button>
+      </form>`}
+      ${d.phase === 'result' ? html`<div class="toolbar"><button class="btn" data-act="draw-undo-close">Deshacer cierre</button><button class="btn btn-primary" data-act="draw-redraw">Sortear otra</button></div>` : ''}
+      ${d.phase !== 'result' ? html`<div class="toolbar"><button class="btn" data-act="draw-redraw">Sortear otra</button><button class="btn btn-quiet" data-act="draw-cancel">Cancelar actividad</button></div>` : ''}
     </div>` : ''}
-    <div class="section">
+    <div class="section activity-rules">
       <h3>Reglas del sorteo</h3>
-      <label class="check"><input type="checkbox" data-setting="avoidRepeatGames" ${settings.avoidRepeatGames ? 'checked' : ''}>Al azar, no repetir juegos que ya salieron</label>
-      <label class="check"><input type="checkbox" data-setting="avoidRepeatPlayers" ${settings.avoidRepeatPlayers ? 'checked' : ''}>No repetir jugadores que ya jugaron en otro juego</label>
+      <label class="check"><input type="checkbox" data-setting="avoidRepeatGames" ${settings.avoidRepeatGames ? 'checked' : ''}>Al azar, no repetir actividades ya jugadas</label>
+      <label class="check"><input type="checkbox" data-setting="avoidRepeatPlayers" ${settings.avoidRepeatPlayers ? 'checked' : ''}>No repetir participantes que ya jugaron en otra actividad</label>
       <label class="check"><input type="checkbox" data-setting="duels" ${settings.duels !== false ? 'checked' : ''}>Desempates: a veces (${Math.round(DUEL.chance * 100)} %) dos candidatos se disputan un cupo en un duelo</label>
-      <p class="help">Dentro de una misma partida nadie se repite nunca. En un desempate el perdedor no entra a la partida.</p>
-    </div>
-    ${d && d.phase !== 'result' ? html`<div class="section">
-      <h3>Probar un desempate</h3>
-      <div class="pick">
-        <select data-pick="duel" aria-label="Duelo">${html`<option value="random" ${ui.duelSel === 'random' ? 'selected' : ''}>Duelo al azar</option>${DUEL_KINDS.map((k) => html`<option value="${k}" ${ui.duelSel === k ? 'selected' : ''}>${DUELS[k].label}</option>`)}`}</select>
-        <button class="btn" data-act="draw-tie" ${gameLanded ? '' : 'disabled'}>Sortear jugadores con desempate</button>
-      </div>
-      <p class="help">Fuerza un desempate ahora, sin esperar al azar. Hacen falta más participantes presentes que cupos.</p>
-    </div>` : ''}`;
+      <p class="help">Dentro de una misma actividad sorteada nadie se repite. En un desempate el perdedor no participa.</p>
+      ${d?.game.format === 'draw' && d.phase === 'players' ? html`<div class="pick"><select data-pick="duel" aria-label="Duelo">${html`<option value="random" ${ui.duelSel === 'random' ? 'selected' : ''}>Duelo al azar</option>${DUEL_KINDS.map((k) => html`<option value="${k}" ${ui.duelSel === k ? 'selected' : ''}>${DUELS[k].label}</option>`)}`}</select><button class="btn" data-act="draw-tie" ${playersLanded ? '' : 'disabled'}>Sortear otra vez con desempate</button></div>` : ''}
+    </div>`;
 }
 
 // ---- leaderboard ----
@@ -308,15 +418,36 @@ function panelLeaderboard() {
     return { p, rank };
   }).filter(({ p }) => !q || p.name.toLocaleLowerCase('es').includes(q));
   const last = state.log.at(-1);
+  const date = (ts) => new Date(ts).toLocaleString('es-PE', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: state.event.tz,
+  });
+  const history = (person) => {
+    const entries = state.log.filter((entry) => entry.changes.some((change) => change.participantId === person.id)).reverse();
+    if (!entries.length) return html`<p class="help">Todavía no hay movimientos.</p>`;
+    return html`<ol class="history-list">${entries.map((entry) => {
+      const related = entry.closeId ? state.log.filter((item) => item.closeId === entry.closeId) : [entry];
+      const own = entry.changes.find((change) => change.participantId === person.id);
+      return html`<li><time>${date(entry.ts)}</time><b>${entry.label}</b><span>${own.delta > 0 ? '+' : ''}${own.delta}</span>
+        ${entry.closeId ? html`<ul>${related.map((item) => html`<li>${item.label}: ${item.changes.map((change) => `${change.name} ${change.delta > 0 ? '+' : ''}${change.delta}`).join(', ')}</li>`)}</ul>` : ''}</li>`;
+    })}</ol>`;
+  };
   return html`${head('Leaderboard', 'leaderboard')}
     <div class="toolbar">
       <label class="field" style="min-width:12rem"><span>En pantalla se muestran</span>
-        <select data-top aria-label="Cantidad de posiciones en pantalla">${[5, 8, 10, 12, 15].map((n) => html`<option value="${n}" ${state.leaderboard.top === n ? 'selected' : ''}>los primeros ${n}</option>`)}</select>
+        <select data-top aria-label="Cantidad de posiciones en pantalla">${[3, 5, 8, 10, 12, 15].map((n) => html`<option value="${n}" ${state.leaderboard.top === n ? 'selected' : ''}>los primeros ${n}</option>`)}</select>
       </label>
       <label class="field" style="flex:1;min-width:12rem"><span>Buscar participante</span>
         <input type="search" data-filter value="${ui.filter}" placeholder="Nombre" autocomplete="off"></label>
     </div>
-    <ol class="dump">${rows.map(({ p, rank: r }) => html`<li class="row has-ops ${p.present ? '' : 'is-dim'}"><span class="addr">${String(r).padStart(2, '0')}</span><span class="what"><b>${p.name}</b>${p.present ? '' : html`<small>ausente</small>`}</span><span class="pts">${p.points}</span><span class="ops"><button class="btn btn-sm" data-act="pts" data-id="${p.id}" data-d="-1" aria-label="Restar 1 a ${p.name}">−1</button><button class="btn btn-sm" data-act="pts" data-id="${p.id}" data-d="1" aria-label="Sumar 1 a ${p.name}">+1</button><button class="btn btn-sm" data-act="pts" data-id="${p.id}" data-d="5" aria-label="Sumar 5 a ${p.name}">+5</button></span></li>`)}</ol>
+    <ol class="dump">${rows.map(({ p, rank: r }) => html`<li class="row has-ops history-row leaderboard-row ${p.present ? '' : 'is-dim'}" data-rank="${r <= 3 ? r : 'other'}">
+      <span class="addr">${String(r).padStart(2, '0')}</span><span class="what"><b>${p.name}</b>${p.present ? '' : html`<small>ausente</small>`}</span><span class="pts">${p.points}</span>
+      <span class="ops"><button class="btn btn-sm" data-act="pts" data-id="${p.id}" data-d="-1" aria-label="Restar 1 a ${p.name}">−1</button><button class="btn btn-sm" data-act="pts" data-id="${p.id}" data-d="1" aria-label="Sumar 1 a ${p.name}">+1</button><button class="btn btn-sm" data-act="pts" data-id="${p.id}" data-d="5" aria-label="Sumar 5 a ${p.name}">+5</button></span>
+      <details class="history"><summary>Historial y ajuste</summary>${history(p)}
+        <div class="manual-adjust"><label class="field"><span>Ajuste (-100 a 100)</span><input type="number" data-adjust-delta min="-100" max="100" required></label><label class="field"><span>Motivo (obligatorio)</span><input type="text" data-adjust-note maxlength="120" required></label><button class="btn btn-sm" data-act="points-adjust" data-id="${p.id}">Guardar ajuste</button></div>
+      </details>
+    </li>`)}</ol>
     ${rows.length ? '' : html`<p class="empty">Nadie coincide con la búsqueda.</p>`}
     <div class="toolbar">
       <button class="btn" data-act="undo" ${last ? '' : 'disabled'}>${last ? `Deshacer: ${last.label}` : 'Nada que deshacer'}</button>
@@ -347,22 +478,40 @@ function panelPremios() {
 
 // ---- datos ----
 
-const itRow = (it = {}) => html`<div class="erow" ${it.id ? `data-id="${it.id}"` : ''}>
+const itRow = (it = {}) => {
+  const activity = it.activityId ? String(it.activityId) : it.activityPending ? 'pending' : '';
+  return html`<div class="erow erow--it" ${it.id ? `data-id="${it.id}"` : ''}>
   <label class="field"><span>Hora</span><input type="time" name="time" value="${it.time ?? ''}" required></label>
-  <label class="field"><span>Actividad</span><input type="text" name="title" value="${it.title ?? ''}" maxlength="80" required></label>
+  <label class="field"><span>Bloque</span><input type="text" name="title" value="${it.title ?? ''}" maxlength="80" required></label>
   <label class="field"><span>Nota (opcional)</span><input type="text" name="note" value="${it.note ?? ''}" maxlength="120"></label>
+  <label class="field"><span>Actividad</span><select name="activity">
+    <option value="">Sin actividad</option>
+    <option value="pending" ${activity === 'pending' ? 'selected' : ''}>Por sortear</option>
+    ${state.games.map((g) => html`<option value="${g.id}" ${activity === String(g.id) ? 'selected' : ''}>${g.name}</option>`)}
+  </select></label>
   <button class="btn btn-sm btn-quiet" type="button" data-act="row-remove">Quitar</button>
 </div>`;
+};
 
-const gameRow = (g = { mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 1 }) => html`<div class="erow erow--game" data-mode="${g.mode}" ${g.id ? `data-id="${g.id}"` : ''}>
-  <label class="field"><span>Juego</span><input type="text" name="name" value="${g.name ?? ''}" maxlength="60" required></label>
-  <label class="field"><span>Modo</span><select name="mode" data-mode-select><option value="ffa" ${g.mode === 'ffa' ? 'selected' : ''}>Todos contra todos</option><option value="teams" ${g.mode === 'teams' ? 'selected' : ''}>Por equipos</option></select></label>
-  <label class="field only-ffa"><span>Jugadores</span><input type="number" name="players" min="1" max="16" value="${g.players}"></label>
-  <label class="field only-teams"><span>Equipos</span><input type="number" name="teams" min="2" max="8" value="${g.teams}"></label>
-  <label class="field only-teams"><span>Por equipo</span><input type="number" name="perTeam" min="1" max="8" value="${g.perTeam}"></label>
-  <label class="field"><span>Puntos</span><input type="number" name="points" min="1" max="100" value="${g.points}"></label>
+const gameRow = (g = { type: 'juego', icon: 'joystick', format: 'draw', mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 1, pointsByPlace: [1], participationPoints: 0 }) => {
+  const icon = normalizeActivityIcon(g.icon, g.type);
+  return html`<div class="erow erow--game" data-mode="${g.mode}" data-format="${g.format ?? 'draw'}" ${g.id ? `data-id="${g.id}"` : ''}>
+  <label class="field"><span>Actividad</span><input type="text" name="name" value="${g.name ?? ''}" maxlength="60" required></label>
+  <label class="field"><span>Tipo</span><select name="type"><option value="juego" ${g.type === 'juego' ? 'selected' : ''}>Juego</option><option value="dinamica" ${g.type === 'dinamica' ? 'selected' : ''}>Dinámica</option><option value="reto" ${g.type === 'reto' ? 'selected' : ''}>Reto</option></select></label>
+  <label class="field field--icon"><span>Icono</span><span class="icon-select-wrap"><span class="icon-preview" data-icon-preview>${activityIcon(icon, g.type)}</span><select name="icon" data-icon-select>${ACTIVITY_ICON_KEYS.map((key) => html`<option value="${key}" ${icon === key ? 'selected' : ''}>${ACTIVITY_ICONS[key].label}</option>`)}</select></span></label>
+  <label class="field"><span>Descripción</span><input type="text" name="desc" value="${g.desc ?? ''}" maxlength="240"></label>
+  <label class="field"><span>Participación</span><select name="format" data-format-select><option value="draw" ${(g.format ?? 'draw') === 'draw' ? 'selected' : ''}>Sortea personas</option><option value="open" ${g.format === 'open' ? 'selected' : ''}>Abierta</option></select></label>
+  <label class="field only-draw"><span>Formato</span><select name="mode" data-mode-select><option value="ffa" ${g.mode === 'ffa' ? 'selected' : ''}>Individual</option><option value="teams" ${g.mode === 'teams' ? 'selected' : ''}>Por equipos</option></select></label>
+  <label class="field only-draw only-ffa"><span>Jugadores</span><input type="number" name="players" min="1" max="16" value="${g.players ?? 4}"></label>
+  <label class="field only-draw only-teams"><span>Equipos</span><input type="number" name="teams" min="2" max="8" value="${g.teams ?? 2}"></label>
+  <label class="field only-draw only-teams"><span>Por equipo</span><input type="number" name="perTeam" min="1" max="8" value="${g.perTeam ?? 2}"></label>
+  <label class="field"><span>Puntos por puesto (coma)</span><input type="text" name="pointsByPlace" value="${(g.pointsByPlace ?? [g.points ?? 1]).join(',')}" aria-label="Puntos por puesto, separados por coma"></label>
+  <label class="field"><span>Participación</span><input type="number" name="participationPoints" min="0" max="100" value="${g.participationPoints ?? 0}"></label>
+  <label class="field"><span>Duración (minutos)</span><input type="number" name="durationMin" min="0" max="1440" value="${g.durationMin ?? 0}"></label>
+  <label class="field"><span>Materiales</span><input type="text" name="materials" value="${g.materials ?? ''}" maxlength="240"></label>
   <button class="btn btn-sm btn-quiet" type="button" data-act="row-remove">Quitar</button>
 </div>`;
+};
 
 function panelDatos() {
   const { participants, itinerary, games } = state;
@@ -382,16 +531,17 @@ function panelDatos() {
     </section>
     <section class="section">
       <h3>Itinerario</h3>
+      <p class="help">Cada bloque puede vincular una actividad o quedar por sortear. El botón “Iniciar actividad” del panel Itinerario deja la actividad seleccionada para prepararla.</p>
       <form data-form="itinerary" class="section">
         <div class="elist" data-rows>${itinerary.items.map(itRow)}</div>
-        <div class="actions"><button class="btn" type="button" data-act="it-add">Agregar actividad</button><button class="btn btn-primary" type="submit">Guardar itinerario</button></div>
+        <div class="actions"><button class="btn" type="button" data-act="it-add">Agregar bloque</button><button class="btn btn-primary" type="submit">Guardar itinerario</button></div>
       </form>
     </section>
     <section class="section">
-      <h3>Juegos</h3>
+      <h3>Catálogo de actividades</h3>
       <form data-form="games" class="section">
         <div class="elist" data-rows>${games.map(gameRow)}</div>
-        <div class="actions"><button class="btn" type="button" data-act="game-add">Agregar juego</button><button class="btn btn-primary" type="submit">Guardar juegos</button><button class="btn btn-quiet" type="button" data-act="reset-games" ${games.some((g) => g.played) ? '' : 'disabled'}>Marcar todos como no jugados</button></div>
+        <div class="actions"><button class="btn" type="button" data-act="game-add">Agregar actividad</button><button class="btn btn-primary" type="submit">Guardar actividades</button><button class="btn btn-quiet" type="button" data-act="reset-games" ${games.some((g) => g.played) ? '' : 'disabled'}>Marcar todas como no jugadas</button></div>
       </form>
     </section>`;
 }
@@ -421,19 +571,67 @@ async function submitForm(form) {
       tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }, 'Evento guardado.');
   } else if (kind === 'itinerary') {
-    const items = $$('.erow', form).map((r) => ({ id: rowId(r), time: val(r, 'time'), title: val(r, 'title'), note: val(r, 'note') }));
+    const items = $$('.erow', form).map((r) => {
+      const activity = val(r, 'activity');
+      return {
+        id: rowId(r),
+        time: val(r, 'time'),
+        title: val(r, 'title'),
+        note: val(r, 'note'),
+        activityId: activity && activity !== 'pending' ? Number(activity) : null,
+        activityPending: activity === 'pending',
+      };
+    });
     ok = await run('itinerary.set', { items }, 'Itinerario guardado.');
   } else if (kind === 'games') {
-    const games = $$('.erow', form).map((r) => ({
-      id: rowId(r),
-      name: val(r, 'name'),
-      mode: val(r, 'mode'),
-      players: Number(val(r, 'players')),
-      teams: Number(val(r, 'teams')),
-      perTeam: Number(val(r, 'perTeam')),
-      points: Number(val(r, 'points')),
-    }));
+    const rows = $$('.erow', form);
+    const games = [];
+    for (const r of rows) {
+      const pointsByPlace = val(r, 'pointsByPlace').split(',').map((v) => Number(v.trim()));
+      if (!pointsByPlace.length || pointsByPlace.length > 5 || pointsByPlace.some((n) => !Number.isInteger(n) || n < 0 || n > 100)) {
+        say(`Puntos por puesto no válidos en "${val(r, 'name')}". Usa entre 1 y 5 enteros de 0 a 100, separados por coma.`, true);
+        return;
+      }
+      games.push({
+        id: rowId(r),
+        name: val(r, 'name'),
+        type: val(r, 'type'),
+        icon: val(r, 'icon'),
+        desc: val(r, 'desc'),
+        format: val(r, 'format'),
+        mode: val(r, 'mode'),
+        players: Number(val(r, 'players')),
+        teams: Number(val(r, 'teams')),
+        perTeam: Number(val(r, 'perTeam')),
+        pointsByPlace,
+        participationPoints: Number(val(r, 'participationPoints')),
+        durationMin: Number(val(r, 'durationMin')),
+        materials: val(r, 'materials'),
+      });
+    }
     ok = await run('games.set', { games }, 'Juegos guardados.');
+  } else if (kind === 'close') {
+    const d = state.draw;
+    const placements = [];
+    form.querySelectorAll('[data-place]').forEach((select) => {
+      const participantIds = [...select.selectedOptions].map((option) => Number(option.value));
+      if (participantIds.length) placements.push({ place: Number(select.dataset.place), participantIds });
+    });
+    form.querySelectorAll('[data-place-team]').forEach((select) => {
+      if (select.value !== '') placements.push({ place: Number(select.dataset.placeTeam), team: Number(select.value) });
+    });
+    const participantIds = $$('[data-open-participant]:checked', form).map((input) => Number(input.dataset.openParticipant));
+    const pointsByPlace = $('[data-points-by-place]', form).value.split(',').map((v) => Number(v.trim()));
+    if (!pointsByPlace.length || pointsByPlace.length > 5 || pointsByPlace.some((n) => !Number.isInteger(n) || n < 0 || n > 100)) {
+      say('Puntos por puesto no válidos. Usa entre 1 y 5 enteros de 0 a 100, separados por coma.', true);
+      return;
+    }
+    ok = await run('draw.close', {
+      placements,
+      participantIds: d.game.format === 'open' ? participantIds : undefined,
+      pointsByPlace,
+      participationPoints: Number($('[data-participation-points]', form).value),
+    }, 'Actividad cerrada y puntos sumados.');
   } else if (kind === 'prizes') {
     const items = $$('.erow', form).map((r) => ({ id: rowId(r), title: val(r, 'title'), winner: val(r, 'winner') }));
     ok = await run('prizes.set', { items }, 'Premios guardados.');
@@ -482,26 +680,89 @@ document.addEventListener('click', async (e) => {
   const id = Number(b.dataset.id);
   switch (act) {
     case 'tab': return selectTab(b.dataset.tab);
-    case 'scene': {
-      const s = b.dataset.scene;
-      selectTab(s);
-      return void (await run('scene.set', { scene: s }, `En pantalla: ${SCENE_LABEL[s]}.`));
-    }
+    case 'scene': return void (await requestScene(b.dataset.scene));
     case 'clear-start': return void (await run('event.set', { startsAt: null }, 'Hora de inicio quitada.'));
-    case 'it-set': return void (await run('itinerary.current', { index: Number(b.dataset.i) }, 'Actividad actual cambiada.'));
+    case 'it-set': return void (await run('itinerary.current', { index: Number(b.dataset.i) }, 'Bloque actual cambiado.'));
     case 'it-next': return void (await run('itinerary.current', { index: state.itinerary.current + 1 }));
     case 'it-prev': return void (await run('itinerary.current', { index: state.itinerary.current - 1 }));
-    case 'it-clear': return void (await run('itinerary.current', { index: -1 }, 'Sin actividad marcada.'));
+    case 'it-clear': return void (await run('itinerary.current', { index: -1 }, 'Sin bloque marcado.'));
+    case 'it-start': {
+      const it = state.itinerary.items[state.itinerary.current];
+      if (!it) return;
+      const game = it.activityId ? state.games.find((g) => g.id === it.activityId) : null;
+      if (game) {
+        ui.gameSel = String(game.id);
+        selectTab('sorteo');
+        say(`Actividad preparada: ${game.name}. Sortéala para transmitirla.`);
+      } else if (it.activityPending) {
+        ui.gameSel = 'random';
+        selectTab('sorteo');
+        say('Elige la actividad de este bloque y sortéala.');
+      }
+      requestAnimationFrame(() => $('[data-pick="game"]')?.focus());
+      return;
+    }
+    case 'draw-prepare': {
+      const selectedId = ui.gameSel === 'random' ? null : Number(ui.gameSel);
+      const payload = { gameId: selectedId };
+      const format = $('[data-prepare="format"]');
+      const mode = $('[data-prepare="mode"]');
+      const players = $('[data-prepare="players"]');
+      const teams = $('[data-prepare="teams"]');
+      const perTeam = $('[data-prepare="perTeam"]');
+      if (format) payload.format = format.value;
+      if (mode) payload.mode = mode.value;
+      if (players) payload.players = Number(players.value);
+      if (teams) payload.teams = Number(teams.value);
+      if (perTeam) payload.perTeam = Number(perTeam.value);
+      return void (await run('draw.prepare', payload, 'Sorteo preparado en privado. La sala no cambió.'));
+    }
     case 'draw-game': {
       const sel = ui.gameSel === 'random' ? null : Number(ui.gameSel);
       return void (await run('draw.game', { gameId: sel }, 'Sorteando juego en la sala.'));
     }
     case 'draw-players': return void (await run('draw.players', {}, 'Sorteando jugadores en la sala.'));
+    case 'draw-publish': return void (await run('draw.publish', {}, 'Actividad publicada en la sala.'));
+    case 'place-add': {
+      const form = b.closest('form[data-form="close"]');
+      const count = $$('[data-place-row]', form).length;
+      const points = $('[data-points-by-place]', form);
+      const values = points.value.trim() ? points.value.split(',').map((value) => value.trim()) : [];
+      while (values.length < count + 1) values.push('0');
+      points.value = values.slice(0, count + 1).join(',');
+      syncPlacementFields(form, count + 1);
+      return;
+    }
+    case 'place-remove': {
+      const form = b.closest('form[data-form="close"]');
+      const count = $$('[data-place-row]', form).length;
+      if (count <= 1) return;
+      const points = $('[data-points-by-place]', form);
+      const values = points.value.trim() ? points.value.split(',').map((value) => value.trim()) : [];
+      while (values.length < count - 1) values.push('0');
+      points.value = values.slice(0, count - 1).join(',');
+      syncPlacementFields(form, count - 1);
+      return;
+    }
     case 'draw-tie': return void (await run('draw.players', { tie: true, duel: ui.duelSel === 'random' ? undefined : ui.duelSel }, 'Sorteando jugadores con desempate en la sala.'));
     case 'draw-close': return void (await run('draw.close', {}, 'Sorteo cerrado.'));
+    case 'draw-cancel': return void (await run('draw.cancel', {}, 'Actividad cancelada.'));
+    case 'draw-redraw': {
+      const gameId = ui.gameSel === 'random' ? null : Number(ui.gameSel);
+      return void (await run('draw.redraw', { gameId }, 'Nueva actividad preparada en privado.'));
+    }
+    case 'draw-undo-close': return void (await run('draw.undoClose', {}, 'Cierre deshecho; la actividad está lista para corregirse.'));
     case 'win-team': return void (await run('draw.winner', { type: 'team', team: Number(b.dataset.team) }, 'Ganador registrado.'));
     case 'win-player': return void (await run('draw.winner', { type: 'player', participantId: id }, 'Ganador registrado.'));
-    case 'pts': return void (await run('participants.points', { id, delta: Number(b.dataset.d) }));
+    case 'pts': return void (await run('points.adjust', { id, delta: Number(b.dataset.d), note: 'Ajuste rápido' }));
+    case 'points-adjust': {
+      const row = b.closest('.history-row');
+      return void (await run('points.adjust', {
+        id,
+        delta: Number($('[data-adjust-delta]', row).value),
+        note: $('[data-adjust-note]', row).value,
+      }, 'Ajuste manual guardado.'));
+    }
     case 'music': return void (await run('settings.set', { music: !state.settings.music }, state.settings.music ? 'Música en silencio en la sala.' : 'Música permitida en la sala.'));
     case 'noel': return void (await run('settings.set', { noel: !state.settings.noel }, state.settings.noel ? 'Navidad apagada.' : 'Navidad activada.'));
     case 'surprises': return void (await run('settings.set', { surprises: !state.settings.surprises }, state.settings.surprises ? 'Sorpresas apagadas.' : 'Sorpresas activadas.'));
@@ -538,17 +799,33 @@ document.addEventListener('input', (e) => {
     f?.focus();
     f?.setSelectionRange(pos, pos);
   }
+  else if (e.target.matches('[data-points-by-place]')) {
+    syncPlacementFields(e.target.closest('form[data-form="close"]'), e.target.value.split(',').length);
+  }
 });
 
 document.addEventListener('change', (e) => {
   const t = e.target;
-  if (t.matches('[data-pick="game"]')) ui.gameSel = t.value;
+  if (t.matches('[data-pick="game"]')) {
+    ui.gameSel = t.value;
+    renderPanel();
+  }
   else if (t.matches('[data-pick="duel"]')) ui.duelSel = t.value;
   else if (t.matches('[data-top]')) run('leaderboard.set', { top: Number(t.value) }, 'Posiciones en pantalla actualizadas.');
   else if (t.matches('[data-night]')) run('settings.set', { [t.dataset.night]: t.value }, 'Horas de la noche guardadas.').then((ok) => ok || renderRemote());
   else if (t.matches('[data-setting]')) run('settings.set', { [t.dataset.setting]: t.checked });
   else if (t.matches('[data-present]')) run('participants.present', { id: Number(t.dataset.present), present: t.checked });
   else if (t.matches('[data-mode-select]')) t.closest('.erow').dataset.mode = t.value;
+  else if (t.matches('[data-icon-select]')) {
+    const row = t.closest('.erow');
+    const preview = $('[data-icon-preview]', row);
+    const type = $('[name="type"]', row)?.value;
+    if (preview) mount(preview, activityIcon(t.value, type));
+  }
+  else if (t.matches('[data-format-select]')) {
+    t.closest('.erow').dataset.format = t.value;
+    t.closest('.prepare-options')?.setAttribute('data-format', t.value);
+  } else if (t.matches('[data-prepare="format"]')) t.closest('.prepare-options').dataset.format = t.value;
 });
 
 // Teclas 1 a 5 cambian la escena si no se está escribiendo.
@@ -557,8 +834,7 @@ document.addEventListener('keydown', (e) => {
   const n = Number(e.key);
   if (n >= 1 && n <= SCENES.length) {
     const s = SCENES[n - 1];
-    selectTab(s);
-    run('scene.set', { scene: s }, `En pantalla: ${SCENE_LABEL[s]}.`);
+    requestScene(s);
   }
 });
 
