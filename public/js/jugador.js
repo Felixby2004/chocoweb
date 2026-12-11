@@ -29,6 +29,7 @@ reduced.addEventListener('change', () => theme(lastLook));
 const status = $('#status');
 const markets = $('#markets');
 let pending = false;
+let retryIn = 2500;
 let lastRender = '';
 const errorCode = new URLSearchParams(location.search).get('e');
 const errors = {
@@ -78,7 +79,9 @@ async function refresh() {
     const params = new URLSearchParams(betsPage ? { vista: 'apuestas' } : {});
     if (version !== null) params.set('version', version);
     const response = await fetch('/jugador/estado?' + params);
-    if (pending || !response.ok) return;
+    if (pending) return;
+    if (!response.ok) throw new Error('No se pudo consultar el perfil.');
+    retryIn = 2500;
     if (response.status === 204) {
       const now = Number(response.headers.get('X-Chocoweb-Time'));
       if (lastLook && now > 0) theme({ ...lastLook, now });
@@ -86,6 +89,7 @@ async function refresh() {
       return;
     }
     const data = await response.json();
+    if (data.unavailable) retryIn = 12000;
     version = response.headers.get('X-Chocoweb-Version');
     theme(data.look);
     $('#login').hidden = data.authenticated;
@@ -96,7 +100,6 @@ async function refresh() {
     $('#balance').hidden = !ready;
     $('#player-nav').hidden = !ready || (!betsPage && !data.hasBets);
     if (!data.authenticated) {
-      $('#google').hidden = !data.google;
       markets.replaceChildren();
       lastRender = '';
       say(errors[errorCode] ?? (data.google ? '' : errors.config), Boolean(errors[errorCode] || !data.google));
@@ -106,11 +109,12 @@ async function refresh() {
       $('#back-balance').hidden = !betsPage;
       if (betsPage) render(data);
       if (first || status.dataset.network) say();
-    } else if (status.textContent === 'Conectando…' || status.dataset.network) say();
+    } else if (status.textContent === 'Consultando tu perfil…' || status.dataset.network) say();
     delete status.dataset.network;
   } catch {
+    retryIn = 12000;
     status.dataset.network = '1';
-    say('Se perdió la conexión. Reintentando…', true);
+    say('No pudimos cargar tus datos. Volveremos a intentarlo.', true);
   }
 }
 
@@ -165,5 +169,8 @@ markets.addEventListener('submit', async (event) => {
   }
 });
 
-refresh();
-setInterval(refresh, 2500);
+async function poll() {
+  await refresh();
+  setTimeout(poll, retryIn);
+}
+poll();

@@ -24,10 +24,11 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
   const prizeDir = !cloud && (dataDir || store.file) ? resolve(dataDir || dirname(store.file), 'premios-img') : null;
 
   const app = express();
-  const page = (res, file) => {
-    if (!cloud) return res.sendFile(join(pub, file));
-    const html = readFileSync(join(pub, file), 'utf8').replace('<html lang="es">', '<html lang="es" data-transporte="http">');
-    return res.set('Cache-Control', 'no-store').type('html').send(html);
+  const page = (res, file, prepare) => {
+    if (!cloud && !prepare) return res.sendFile(join(pub, file));
+    let html = readFileSync(join(pub, file), 'utf8');
+    if (cloud) html = html.replace('<html lang="es">', '<html lang="es" data-transporte="http">');
+    return res.set('Cache-Control', 'no-store').type('html').send(prepare ? prepare(html) : html);
   };
   app.disable('x-powered-by');
   if (trustProxy) app.set('trust proxy', true);
@@ -69,8 +70,18 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
     res.set('Cache-Control', 'no-store');
     next();
   });
-  app.get('/jugador', (_req, res) => page(res, 'jugador.html'));
-  app.get('/jugador/apuestas', (_req, res) => page(res, 'jugador.html'));
+  app.get(['/jugador', '/jugador/apuestas'], (req, res) => page(res, 'jugador.html', (html) => {
+    if (!playerAuth.enabled) html = html.replace('id="google" href="/jugador/google"', 'id="google" role="link" aria-disabled="true"');
+    if (identityFor(req)) {
+      return html.replace('<section id="login"', '<section id="login" hidden')
+        .replace('id="logout" hidden', 'id="logout"')
+        .replace('role="status"></p>', 'role="status">Consultando tu perfil…</p>');
+    }
+    if (!playerAuth.enabled) {
+      return html.replace('role="status"></p>', 'role="status" data-error>El acceso con Google todavía está por configurar.</p>');
+    }
+    return html;
+  }));
   app.get('/jugador/google', (req, res) => {
     if (!playerAuth.enabled) return res.redirect('/jugador?e=config');
     const flow = playerAuth.begin();
@@ -107,9 +118,13 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
         authenticated: true, points: player.points, look,
         hasBets: player.markets.some((market) => market.status === 'open' || market.status === 'locked'),
       };
-    }, { knownVersion: identity?.sub ? knownVersion : undefined });
+    }, { knownVersion: identity?.sub ? knownVersion : undefined }).catch((error) => {
+      if (!cloud || identity) throw error;
+      console.error('[chocoweb]', error.message);
+      return { value: { authenticated: false, google: playerAuth.enabled, unavailable: true } };
+    });
     if (!reading) return res.set('X-Chocoweb-Time', String(Date.now())).sendStatus(204);
-    if (cloud) res.set('X-Chocoweb-Version', String(reading.version));
+    if (reading.version !== undefined) res.set('X-Chocoweb-Version', String(reading.version));
     return res.json(reading.value);
   });
   app.post('/jugador/nombre', sameSitePost, express.json({ limit: '2kb' }), async (req, res) => {
@@ -248,10 +263,16 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
   });
 
   app.post('/control/login', express.urlencoded({ extended: false, limit: '2kb' }), async (req, res) => {
-    const gate = await limiter.take(req.ip);
-    if (!gate.ok) return res.redirect(303, '/control?e=limite');
-    if (!auth.checkPassword(req.body?.password)) return res.redirect(303, '/control?e=clave');
-    await limiter.clear(req.ip);
+    res.set('Cache-Control', 'no-store');
+    try {
+      const gate = await limiter.take(req.ip);
+      if (!gate.ok) return res.redirect(303, '/control?e=limite');
+      if (!auth.checkPassword(req.body?.password)) return res.redirect(303, '/control?e=clave');
+      await limiter.clear(req.ip);
+    } catch (error) {
+      console.error('[chocoweb]', error.message);
+      return res.redirect(303, '/control?e=servicio');
+    }
     res.cookie(COOKIE, auth.issue(), {
       httpOnly: true,
       sameSite: 'lax',

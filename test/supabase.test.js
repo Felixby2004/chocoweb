@@ -16,9 +16,9 @@ import { fixtureStore } from './fixtures.js';
 const secret = 'secreto-pruebas-supabase';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQ3kAAAAASUVORK5CYII=', 'base64');
 
-async function boot(t, fixture) {
-  const remote = createSupabase({ url: fixture.url, key: 'sb_secret_pruebas' });
-  const { app, auth } = createApp({ password: 'control-pruebas', secret, supabase: remote });
+async function boot(t, fixture, { fetcher, playerOAuth } = {}) {
+  const remote = createSupabase({ url: fixture.url, key: 'sb_secret_pruebas', fetcher });
+  const { app, auth } = createApp({ password: 'control-pruebas', secret, supabase: remote, playerOAuth });
   const server = createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -29,7 +29,7 @@ async function boot(t, fixture) {
     method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json', ...(session ? { Cookie: session } : {}) },
     body: JSON.stringify(value),
   });
-  return { get, post, command: (name, payload) => post('/control/comando', { name, payload }, cookie), cookie };
+  return { base, get, post, command: (name, payload) => post('/control/comando', { name, payload }, cookie), cookie };
 }
 
 test('instancias distintas comparten las escenas, el resultado y el Top 5', async (t) => {
@@ -94,6 +94,46 @@ test('los formularios de control vuelven a la página por GET con el ayudante de
   assert.equal(logout.status, 303);
   assert.equal(logout.headers.get('location'), '/control');
   assert.match(logout.headers.get('set-cookie'), /^chocoweb_session=;/);
+});
+
+test('durante una caída de Supabase se muestra Google y control conserva el formulario', async (t) => {
+  const fixture = await fakeSupabase();
+  t.after(fixture.close);
+  const log = t.mock.method(console, 'error', () => {});
+  let unavailable = true;
+  const redirectUri = 'https://chocoweb-eta.vercel.app/jugador/google/retorno';
+  const { base, get } = await boot(t, fixture, {
+    fetcher: (url, options) => unavailable
+      ? Response.json({ code: 'PGRST205', message: 'detalle privado' }, { status: 404 })
+      : fetch(url, options),
+    playerOAuth: { clientId: 'pruebas', clientSecret: 'pruebas', redirectUri },
+  });
+  const page = await (await get('/jugador')).text();
+  assert.match(page, /<section id="login" class="player-section">/);
+  assert.match(page, /href="\/jugador\/google"[^>]*>Iniciar sesión con Google<\/a>\s+<p[^>]+>Entra con tu correo UNITRU\./);
+  const state = await get('/jugador/estado');
+  assert.equal(state.status, 200);
+  assert.deepEqual(await state.json(), { authenticated: false, google: true, unavailable: true });
+  const google = await fetch(base + '/jugador/google', { redirect: 'manual' });
+  assert.equal(new URL(google.headers.get('location')).searchParams.get('redirect_uri'), redirectUri);
+
+  const session = PLAYER_COOKIE + '=' + createPlayerAuth({ secret }).issue({ sub: 'prueba', email: 'prueba@unitru.edu.pe' });
+  assert.match(await (await get('/jugador', session)).text(), /<section id="login" hidden/);
+  assert.equal((await get('/jugador/estado', session)).status, 503);
+  assert.equal((await get('/healthz')).status, 503);
+  const enter = () => fetch(base + '/control/login', {
+    method: 'POST', body: new URLSearchParams({ password: 'control-pruebas' }), redirect: 'manual',
+  });
+  const blocked = await enter();
+  assert.equal(blocked.status, 303);
+  assert.equal(blocked.headers.get('location'), '/control?e=servicio');
+  assert.equal(blocked.headers.get('set-cookie'), null);
+  assert.match(log.mock.calls.at(-1).arguments[1], /404 \(PGRST205\) en POST \/rest\/v1\/rpc\/chocoweb_login_hit/);
+  assert.doesNotMatch(log.mock.calls.at(-1).arguments[1], /detalle privado/);
+
+  unavailable = false;
+  assert.equal((await get('/healthz')).status, 200);
+  assert.match((await enter()).headers.get('set-cookie'), /^chocoweb_session=/);
 });
 
 test('dos operaciones concurrentes de jugador y control no se pisan', async (t) => {

@@ -7,25 +7,39 @@ const BUCKET = 'chocoweb-premios';
 
 export function createSupabase({ url, key, fetcher = fetch } = {}) {
   if (!url || !key) throw new Error('Configura SUPABASE_URL y SUPABASE_SECRET_KEY.');
-  const endpoint = new URL(url);
+  const endpoint = new URL(url.trim());
   if ((endpoint.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(endpoint.hostname)) ||
       endpoint.username || endpoint.password || endpoint.pathname !== '/' || endpoint.search || endpoint.hash) {
     throw new Error('SUPABASE_URL debe ser el origen del proyecto.');
   }
   const origin = endpoint.origin;
+  key = key.trim();
   const credentials = { apikey: key };
   if (key.startsWith('eyJ')) credentials.Authorization = 'Bearer ' + key;
 
   async function request(path, { method = 'GET', body, headers = {}, allowMissing = false } = {}) {
     const json = body !== undefined && !Buffer.isBuffer(body);
-    const response = await fetcher(origin + path, {
-      method,
-      headers: { ...credentials, ...(json ? { 'Content-Type': 'application/json' } : {}), ...headers },
-      body: json ? JSON.stringify(body) : body,
-      signal: AbortSignal.timeout(6500),
-    });
+    const operation = method + ' ' + path.split('?')[0];
+    let response;
+    try {
+      response = await fetcher(origin + path, {
+        method,
+        headers: { ...credentials, ...(json ? { 'Content-Type': 'application/json' } : {}), ...headers },
+        body: json ? JSON.stringify(body) : body,
+        signal: AbortSignal.timeout(6500),
+      });
+    } catch (error) {
+      const code = error.cause?.code ?? error.name;
+      const detail = /^[a-z0-9_]+$/i.test(code) ? ` (${code})` : '';
+      throw new Error(`No se pudo conectar con Supabase en ${operation}${detail}.`);
+    }
     if (allowMissing && (response.status === 404 || response.status === 400)) return null;
-    if (!response.ok) throw new Error(`Supabase respondió ${response.status} en ${method} ${path.split('?')[0]}.`);
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      const code = error?.code ?? error?.sb_error_code;
+      const detail = typeof code === 'string' && /^[a-z0-9_]{1,60}$/i.test(code) ? ` (${code})` : '';
+      throw new Error(`Supabase respondió ${response.status}${detail} en ${operation}.`);
+    }
     return response;
   }
 

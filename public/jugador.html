@@ -16,9 +16,9 @@
       <h1>chocoweb<span>/jugador</span></h1>
       <form action="/jugador/salir" method="post" id="logout" hidden><button type="submit">Salir</button></form>
     </header>
-    <section id="login" class="player-section" hidden>
-      <p>Usa tu correo institucional @unitru.edu.pe.</p>
-      <a class="player-button" id="google" href="/jugador/google">Iniciar sesión con Google</a>
+    <section id="login" class="player-section">
+      <a class="player-button" id="google" href="/jugador/google" aria-describedby="google-note">Iniciar sesión con Google</a>
+      <p id="google-note" class="muted">Entra con tu correo UNITRU.</p>
     </section>
     <section id="profile" class="player-section" hidden>
       <h2>Registra tu nombre</h2>
@@ -38,7 +38,7 @@
       <a id="back-balance" href="/jugador">Volver al saldo</a>
     </nav>
     <div id="markets"></div>
-    <p id="status" role="status">Conectando…</p>
+    <p id="status" role="status"></p>
   </main>
   <script type="module" src="/js/jugador.js"></script>
 </body>

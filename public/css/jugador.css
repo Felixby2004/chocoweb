@@ -74,9 +74,20 @@
   cursor: pointer;
 }
 .player button:disabled { opacity: .6; cursor: default; }
+.player-button {
+  display: inline-grid;
+  place-items: center;
+  min-height: 2.75rem;
+  max-width: 100%;
+  font: .625rem/1.6 var(--font-game);
+  text-align: center;
+}
+.player-button[href]:hover { background: var(--ink-2); }
+.player-button[aria-disabled="true"] { opacity: .6; cursor: default; }
 .player [hidden] { display: none; }
 .player :focus-visible { outline: 2px solid var(--changed); outline-offset: 3px; }
 .player .muted { color: var(--ink-3); }
+.player #status:empty { display: none; }
 .player #status[data-error] { color: var(--bad); }
 .balance { display: flex; flex-wrap: wrap; align-items: baseline; gap: .55rem; }
 .balance strong { font-size: 1.6rem; }

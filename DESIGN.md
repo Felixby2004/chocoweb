@@ -252,11 +252,13 @@ La arena mantiene los sprites de píxel, con herramientas y movimientos según e
 
 En Vercel, el proyector y la vista previa leen por HTTP la misma versión del evento y las mismas marcas de tiempo. Si se abre una pantalla después de la animación de victoria, el servidor puede llevarla directamente al Top 5.
 
-Al enviar el acceso de `/control`, el navegador vuelve al panel por `GET`. Si hay un error de acceso, el aviso aparece en el mismo formulario.
+Al enviar el acceso de `/control`, el navegador vuelve al panel por `GET`. Si hay un error de acceso o la base de datos no responde, el aviso aparece en el mismo formulario.
 
 ### Jugador
 
 `/jugador` usa las mismas líneas rectas y tipografías del panel. Con Navidad sigue la paleta verde pino de tarde y azul de noche de la sala, con guirnalda y nieve pixeladas; el movimiento reducido deja el marco quieto. La vista principal muestra el saldo. Las apuestas de actividades tienen su propia vista.
+
+Antes de iniciar sesión, el botón primario «Iniciar sesión con Google» se lee en Press Start 2P, con «Entra con tu correo UNITRU» debajo en VT323. El botón se muestra desde la primera carga, aunque los datos del evento tarden en llegar.
 
 ### Leaderboard
 La pantalla pública muestra las posiciones configuradas por el operador, con puntos en Press Start 2P y nombres en VT323. Los tres primeros llevan retratos y trofeos pixel, con bordes de oro, plata y bronce; el primero queda invertido, con tinta oscura legible. En `/control`, la lista permite buscar, desplegar el historial individual, ajustar puntos con un motivo y deshacer movimientos. Las correcciones permanecen en el historial.

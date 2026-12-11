@@ -1,6 +1,7 @@
 const messages = {
   clave: 'Contraseña incorrecta.',
   limite: 'Demasiados intentos. Espera unos minutos y vuelve a probar.',
+  servicio: 'No pudimos comprobar el acceso. Vuelve a intentarlo en unos minutos.',
 };
 const code = new URLSearchParams(location.search).get('e');
 if (code && messages[code]) {

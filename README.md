@@ -53,7 +53,7 @@ Vercel sirve `/pantalla`, `/control` y `/jugador` desde el mismo dominio. La ra�
    | `SUPABASE_SECRET_KEY` | Clave de Supabase que empieza por `sb_secret_`. Si usas la clave heredada `service_role`, guárdala como `SUPABASE_SERVICE_ROLE_KEY`. |
    | `CONTROL_PASSWORD` | Contraseña nueva de `/control`. |
    | `SESSION_SECRET` | Cadena aleatoria para firmar sesiones. Puedes generarla con el comando de abajo. |
-   | `PUBLIC_URL` | Dirección HTTPS de producción, como `https://chocoweb-three.vercel.app`. |
+   | `PUBLIC_URL` | Dirección HTTPS de producción, como `https://chocoweb-eta.vercel.app`. |
    | `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | Credenciales del cliente OAuth web. Activa el inicio de sesión en `/jugador`. |
    | `GOOGLE_REDIRECT_URI` | Opcional. Por defecto se toma `/jugador/google/retorno` de `PUBLIC_URL`. |
 
@@ -62,10 +62,14 @@ Vercel sirve `/pantalla`, `/control` y `/jugador` desde el mismo dominio. La ra�
    ```
 
    Los valores de ejemplo están en [`.env.example`](.env.example). Guarda las claves reales en Vercel y en tu `.env` local, que Git ignora.
-4. **Google.** Abre **Google Auth Platform > Clients** y edita el cliente **Aplicación web**. En **URI de redireccionamiento autorizados**, añade `https://chocoweb-three.vercel.app/jugador/google/retorno` con tu dominio de producción. Si rellenas **Orígenes de JavaScript autorizados**, usa solo el origen `https://chocoweb-three.vercel.app`. Chocoweb usa el retorno de Google solo para `/jugador`. En **Audience**, permite las cuentas del evento. **Internal** solo está disponible para un proyecto de la organización de Google Workspace. Si usas **External** en modo de prueba, agrega las cuentas de prueba. Chocoweb verifica que el correo pertenezca a `@unitru.edu.pe`. Guarda las credenciales en Vercel y vuelve a desplegar si cambiaste alguna variable. [Google OAuth para aplicaciones web](https://developers.google.com/identity/protocols/oauth2/web-server)
+4. **Google.** Abre **Google Auth Platform > Clients** y edita el cliente **Aplicación web**. En **URI de redireccionamiento autorizados**, añade `https://chocoweb-eta.vercel.app/jugador/google/retorno` con tu dominio de producción. Si rellenas **Orígenes de JavaScript autorizados**, usa solo el origen `https://chocoweb-eta.vercel.app`. Chocoweb usa el retorno de Google solo para `/jugador`. En **Audience**, permite las cuentas del evento. **Internal** solo está disponible para un proyecto de la organización de Google Workspace. Si usas **External** en modo de prueba, agrega las cuentas de prueba. Chocoweb verifica que el correo pertenezca a `@unitru.edu.pe`. Guarda las credenciales en Vercel y vuelve a desplegar si cambiaste alguna variable. [Google OAuth para aplicaciones web](https://developers.google.com/identity/protocols/oauth2/web-server)
 5. **Prueba desde dos equipos.** Abre `/pantalla` en el proyector, inicia sesión en `/control` y cambia de escena. Abre `/jugador` desde un móvil e ingresa con Google. El enlace que comparte `/control` usa la dirección del sitio desde el que lo abriste.
 
 El formulario de `/control` envía la contraseña a `POST /control/login`. El servidor responde con `303` para que el navegador vuelva a abrir `/control` por `GET`, tanto si la contraseña es correcta como si debe mostrar un aviso.
+
+Si `/healthz` devuelve `503`, abre **Logs** en el proyecto de Vercel y busca el error de Supabase de esa petición. Un `401` o `403` pide revisar que la clave secreta de **Production** pertenezca al mismo proyecto que `SUPABASE_URL`. Si aparece `PGRST202` o `PGRST205`, confirma que la Data API está habilitada y ejecuta la migración SQL en ese proyecto. Si hay un error de conexión, comprueba la URL y que el proyecto de Supabase esté activo. Cuando `/healthz` responda `{"ok":true,...}`, prueba el formulario de control. [Códigos de la API de Supabase](https://supabase.com/docs/guides/api/rest/postgrest-error-codes)
+
+La página de `/jugador` muestra el botón **Iniciar sesión con Google** con la indicación «Entra con tu correo UNITRU» debajo. Puedes abrir el acceso con Google mientras se recupera la conexión con los datos del evento. Para cargar el perfil y el saldo, Supabase tiene que estar disponible.
 
 [Importar un repositorio a Vercel](https://vercel.com/docs/git/vercel-for-github) · [Claves de API en Supabase](https://supabase.com/docs/guides/api/api-keys)
 
