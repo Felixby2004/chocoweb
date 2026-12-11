@@ -267,7 +267,7 @@ La pantalla pública muestra las posiciones configuradas por el operador, con pu
 En `/control`, cada categoría se muestra en una carta seleccionable: espacio de imagen vacío sobre el nombre. Usa fondo cacao elevado, una línea de 1px y VT323; al seleccionarla, la carta activa se invierte como el cursor. El formulario existente conserva la edición de categoría, ganador y revelar.
 
 ### Enfrentamiento de Premios Sistemas
-El título queda centrado sobre un solo recuadro. Al elegir la categoría aparece una de las fotos, sin nombre ni puesto. Revelar reemplaza esa vista por la foto del ganador y su nombre en ámbar. El recuadro conserva las esquinas rectas y la foto completa.
+El título queda centrado sobre el versus. Al elegir la categoría aparecen ambas fotos con sus nombres debajo, sin etiquetas de puesto. El servidor sortea y conserva qué lado ocupa cada participante; `/pantalla` y la vista previa muestran el mismo orden. Revelar reemplaza el versus por la foto del ganador y su nombre en ámbar. El recuadro conserva las esquinas rectas y la foto completa.
 
 ### Contador
 Cuatro celdas (`d`, `h`, `m`, `s`) con borde de 1px, cifras en Press Start 2P a 36u y la unidad en VT323 abajo a la derecha. Cuando cambia un segundo, solo las cifras que cambiaron caen un cuarto de su altura en cuatro pasos (`steps(4)`) y pasan de ámbar a blanco. Minutos, horas y días tienen un efecto propio y más fuerte, con tres niveles:

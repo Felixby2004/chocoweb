@@ -65,13 +65,17 @@ test('el lado del ganador se sortea, se conserva al repetir la carta y cambia al
   assert.equal(s.view().selectedPrizeWinnerSide, undefined);
   const publicFirst = s.view().prizes.find((p) => p.id === first.id);
   assert.equal(publicFirst.winner, undefined);
-  assert.equal(publicFirst.display.name, undefined);
+  assert.deepEqual(publicFirst.display.contenders.map(({ name }) => name), [first.winner, first.runnerUp]);
   assert.equal(publicFirst.display.revealed, false);
+  assert.equal(publicFirst.display.winnerSide, undefined);
   assert.equal(s.view({ control: true }).selectedPrizeWinnerSide, 'left');
 
   s.apply('prizes.select', { id: second.id });
   assert.equal(s.state.selectedPrizeWinnerSide, 'right');
-  assert.equal(s.view().prizes.find((p) => p.id === second.id).display.name, undefined);
+  assert.deepEqual(
+    s.view().prizes.find((p) => p.id === second.id).display.contenders.map(({ name }) => name),
+    [second.runnerUp, second.winner],
+  );
   assert.equal(s.view({ control: true }).selectedPrizeWinnerSide, 'right');
   s.flush();
 

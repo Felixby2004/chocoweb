@@ -608,7 +608,11 @@ function premioSeleccionado(display) {
   const photo = (image, alt) => image
     ? html`<img class="prize-contender__image" src="${image}" alt="${alt}">`
     : html`<div class="prize-contender__empty">Foto pendiente</div>`;
-  const pair = display.photos ?? [];
+  const contender = ({ image, name }) => html`<figure class="prize-contender">
+    ${photo(image, '')}
+    <figcaption class="prize-contender__name">${name}</figcaption>
+  </figure>`;
+  const pair = display.contenders ?? [];
   return html`<section class="sc sc-premios sc-premios--matchup ${display.revealed ? 'sc-premios--revealed' : ''}">
     <h1 class="title">${display.title}</h1>
     ${display.revealed ? html`<div class="prize-matchup">
@@ -617,12 +621,12 @@ function premioSeleccionado(display) {
         <figcaption class="prize-contender__name" role="status">${display.name}</figcaption>
       </figure>
     </div>` : html`<div class="prize-matchup prize-matchup--versus">
-      <figure class="prize-contender">${photo(pair[0], 'Primera foto finalista')}</figure>
+      ${contender(pair[0] ?? {})}
       <div class="prize-versus">
         <strong>VS</strong>
         ${display.revealAt ? html`<p class="prize-countdown" role="status" data-prize-clock>Revelando…</p>` : ''}
       </div>
-      <figure class="prize-contender">${photo(pair[1], 'Segunda foto finalista')}</figure>
+      ${contender(pair[1] ?? {})}
     </div>`}
   </section>`;
 }

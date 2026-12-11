@@ -826,11 +826,15 @@ html.is-reduced .sc-itinerario .it-progress i {
   min-height: calc(var(--u) * 10);
   padding: calc(var(--u) * 2);
   border-top: 1px solid var(--line);
-  background: var(--changed);
-  color: var(--on-changed);
+  background: var(--raise);
+  color: var(--ink);
   font: calc(var(--u) * 3.2) / 1.35 var(--font-game);
   overflow-wrap: anywhere;
   text-align: center;
+}
+.prize-contender.is-revealed .prize-contender__name {
+  background: var(--changed);
+  color: var(--on-changed);
 }
 .sc-premios .row {
   grid-template-columns: calc(var(--u) * 9) minmax(0, 1fr) calc(var(--u) * 70);

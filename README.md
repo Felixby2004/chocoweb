@@ -111,7 +111,7 @@ El azar sale del servidor (`crypto.randomInt`). Las pantallas solo animan el res
 
 **Sonido en sala** (panel de la izquierda): «Música» y «Efectos» permiten o silencian cada canal en todas las pantallas abiertas. No pueden encenderlos: cada `/pantalla` los activa con sus propios botones.
 
-**Premios Sistemas**: al seleccionar una carta se muestra una de las fotos. Pulsa **Revelar en pantalla**, arriba de las categorías, para mostrar la foto y el nombre del ganador. Las categorías, ganadores y segundos puestos se editan en el formulario de abajo.
+**Premios Sistemas**: al seleccionar una carta se muestran las dos fotos con sus nombres debajo, en orden aleatorio y sin indicar los puestos. Pulsa **Revelar en pantalla**, arriba de las categorías, para iniciar el redoble sincronizado y mostrar la foto y el nombre del ganador. Las categorías, ganadores y segundos puestos se editan en el formulario de abajo.
 
 **Color de la pantalla** (panel de la izquierda): «Auto» sigue la hora, «Tarde» y «Noche» fijan el color de toda la sala, y las dos horas («Empieza a oscurecer» y «Ya es de noche») marcan entre qué momentos pasa de uno a otro (17:30 y 19:30 por defecto, en la zona horaria del evento). Solo se ve con «Navidad» encendida.
 

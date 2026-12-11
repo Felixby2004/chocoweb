@@ -8,7 +8,10 @@ export function prizeDisplay(prize, winnerSide = 'left', revealAt) {
     revealed: true,
     ...(prize.revealedAt ? { revealedAt: prize.revealedAt } : {}),
   };
-  const photos = [prizeImageUrl(prize.winnerImage), prizeImageUrl(prize.runnerUpImage)];
-  if (winnerSide === 'right') photos.reverse();
-  return { title: prize.title, photos, revealed: false, ...(revealAt ? { revealAt } : {}) };
+  const contenders = [
+    { image: prizeImageUrl(prize.winnerImage), name: prize.winner || '' },
+    { image: prizeImageUrl(prize.runnerUpImage), name: prize.runnerUp || '' },
+  ];
+  if (winnerSide === 'right') contenders.reverse();
+  return { title: prize.title, contenders, revealed: false, ...(revealAt ? { revealAt } : {}) };
 }

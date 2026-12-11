@@ -31,14 +31,26 @@ test('las fotos de los dos puestos se guardan y solo el control puede subirlas',
     const runnerKey = (await second.json()).key;
     assert.notEqual(runnerKey, winnerKey);
     store.apply('prizes.select', { id: prize.id });
-    assert.equal(store.view().prizes[0].display.image, '/premios/imagen/' + runnerKey);
-    assert.equal(store.view().prizes[0].display.name, undefined);
+    const publicPrize = store.view().prizes[0];
+    assert.deepEqual(publicPrize.display.contenders.map(({ image }) => image), [
+      '/premios/imagen/' + runnerKey,
+      '/premios/imagen/' + winnerKey,
+    ]);
+    assert.deepEqual(publicPrize.display.contenders.map(({ name }) => name), [prize.runnerUp, prize.winner]);
+    assert.equal(publicPrize.winner, undefined);
     store.apply('prizes.reveal', { id: prize.id, revealed: true });
     store.flush();
     const restarted = new Store({ dir });
+    assert.equal(restarted.state.prizes[0].winnerImage, winnerKey);
     assert.equal(restarted.state.prizes[0].runnerUpImage, runnerKey);
-    assert.equal(restarted.view().prizes[0].display.image, '/premios/imagen/' + winnerKey);
-    const image = await fetch(base + restarted.view().prizes[0].display.image);
+    const restoredDisplay = restarted.view().prizes[0].display;
+    assert.equal(restoredDisplay.revealAt, restarted.state.prizeRevealAt);
+    assert.deepEqual(restoredDisplay.contenders.map(({ image }) => image), [
+      '/premios/imagen/' + runnerKey,
+      '/premios/imagen/' + winnerKey,
+    ]);
+    assert.deepEqual(restoredDisplay.contenders.map(({ name }) => name), [prize.runnerUp, prize.winner]);
+    const image = await fetch(base + '/premios/imagen/' + winnerKey);
     assert.equal(image.headers.get('content-type'), 'image/png');
     assert.deepEqual(Buffer.from(await image.arrayBuffer()), png);
   } finally {

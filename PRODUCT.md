@@ -43,7 +43,7 @@ Confirmado:
 - Desempate: con un 10 % de probabilidad por sorteo de jugadores (y solo si hay más presentes que puestos) un puesto queda entre dos participantes; el servidor elige el ganador y el tipo de duelo. El duelo se muestra a pantalla completa cuando todas las ruletas se han detenido. Quien pierde no entra a la partida. El operador puede apagar los desempates o forzar uno desde `/control`.
 - Leaderboard individual con historial, ajustes manuales y deshacer. Los tres primeros puestos de cada actividad suman 100, 50 y 25 puntos, respectivamente. En equipos cada integrante recibe el puntaje completo del puesto. Después de la victoria, el servidor transmite el Top 5 individual al proyector y a la vista previa.
 - `/jugador` ofrece el acceso con Google desde la primera carga y requiere una cuenta de Google Workspace `@unitru.edu.pe`. En el primer ingreso, el jugador guarda sus nombres y apellidos. Conserva ese nombre y sus puntos al volver. El saldo empieza en 1.000 y enlaza a las apuestas de actividades, que muestran la ronda en curso y las apuestas anteriores del jugador.
-- Premios Sistemas conserva las 37 categorías iniciales, ganadores y segundos puestos. Desde el panel se pueden subir dos fotos por categoría. Al elegirla, se proyecta una foto y el botón superior revela el nombre y la foto del ganador.
+- Premios Sistemas conserva las 37 categorías iniciales, ganadores y segundos puestos. Desde el panel se pueden subir dos fotos por categoría. Al elegirla, se proyectan ambas fotos con sus nombres, en orden aleatorio y sin indicar los puestos. El botón superior inicia el redoble sincronizado y revela la foto y el nombre del ganador.
 - Interfaz en español.
 
 Sin definir (no inventar):
