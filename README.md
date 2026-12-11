@@ -120,7 +120,7 @@ El azar sale del servidor (`crypto.randomInt`). Las pantallas solo animan el res
 
 **Premios Sistemas**: al seleccionar una carta se muestran las dos fotos sin marco, con sus nombres debajo, en orden aleatorio y sin indicar los puestos. «A la pareja del año» lleva un fondo con corazones pixelados y «Al borracho del año» uno con jarras de cerveza. Cada sticker se coloca en la esquina inferior derecha de su foto. Si subes solo un sticker, aparece al centro. Pulsa **Revelar en pantalla**, arriba de las categorías, para iniciar el redoble y mostrar la foto, el sticker y el nombre del ganador. Las categorías, ganadores y segundos puestos se editan en el formulario de abajo.
 
-En **Confesiones**, pulsa **Mostrar en pantalla** para que Claude lea papelitos de colores, reaccione y los tire a la papelera. La animación sigue hasta que elijas otra escena. Las confesiones se leen en persona.
+En **Confesiones**, pulsa **Mostrar en pantalla** para que Claude lea papelitos de colores, reaccione con gestos y los tire a la papelera. La animación sigue hasta que elijas otra escena. Las confesiones se leen en persona.
 
 **Color de la pantalla** (panel de la izquierda): «Auto» sigue la hora, «Tarde» y «Noche» fijan el color de toda la sala, y las dos horas («Empieza a oscurecer» y «Ya es de noche») marcan entre qué momentos pasa de uno a otro (17:30 y 19:30 por defecto, en la zona horaria del evento). Solo se ve con «Navidad» encendida.
 

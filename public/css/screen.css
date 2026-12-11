@@ -901,10 +901,6 @@ html.is-reduced .sc-itinerario .it-progress i {
 .confession-page-lines, .confession-face { fill: #352221; }
 .confession-face-mask { fill: var(--mascot); }
 .confession-tears { fill: var(--confession-sky); }
-.confession-reaction {
-  fill: var(--ink);
-  font: 5px var(--font-game);
-}
 
 .sc-premios .row {
   grid-template-columns: calc(var(--u) * 9) minmax(0, 1fr) calc(var(--u) * 70);

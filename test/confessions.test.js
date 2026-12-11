@@ -29,12 +29,12 @@ test('las reacciones y los colores se barajan sin repetirse en papelitos consecu
   for (let i = 0; i < frames.length; i += 5) {
     const group = frames.slice(i, i + 5);
     assert.equal(new Set(group.map(({ paper }) => paper)).size, 5);
-    assert.deepEqual(new Set(group.map(({ face }) => face.label)), new Set(['Risa', 'Alegría', 'Tristeza', 'Enojo', 'Sorpresa']));
+    assert.equal(new Set(group.map(({ face }) => face.lines)).size, 5);
   }
   for (let i = 1; i < frames.length; i++) {
     assert.equal(frames[i].paper, frames[i - 1].nextPaper);
     assert.notEqual(frames[i].paper, frames[i - 1].paper);
-    assert.notEqual(frames[i].face.label, frames[i - 1].face.label);
+    assert.notEqual(frames[i].face.lines, frames[i - 1].face.lines);
   }
   assert.deepEqual(confessionFrame(session, startedAt - 100), frames[0]);
   assert.deepEqual(confessionFrame(session, startedAt + timing.cycle + 79), frames[1]);

@@ -290,7 +290,7 @@ El título queda centrado sobre el versus. Al elegir la categoría aparecen amba
 
 ### Confesiones
 
-Claude ocupa el centro, con los papelitos a un lado y la papelera al otro. En cada vuelta cambia el color del papel y muestra una de cinco reacciones. El color y la reacción siguen el reloj compartido, con poses en pasos de 80 ms. La vista previa y el movimiento reducido dejan a Claude leyendo un papel fijo.
+Claude ocupa el centro, con los papelitos a un lado y la papelera al otro. En cada vuelta cambia el color del papel y muestra una de cinco reacciones con gestos. El color y la reacción siguen el reloj compartido, con poses en pasos de 80 ms. La vista previa y el movimiento reducido dejan a Claude leyendo un papel fijo.
 
 Los papelitos son rosa `#f39ab8`, dorado `#f4ca70`, celeste `#91c7f2`, lila `#c2a6ee` y menta `#8adab5`. Las líneas del papel y los gestos de Claude usan `#352221`. Las lágrimas usan el celeste.
 

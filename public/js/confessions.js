@@ -3,11 +3,12 @@ import { CONFESSION_TIMING as TIMING } from './shared.js';
 import { CLAUDE, svgInner } from './sprites.js';
 
 const FACES = [
-  { label: 'Risa', lines: 'M4 2h2v1H4zM10 2h2v1h-2zM6 4h4v2H6z', motion: [[0, 0], [0, -2], [0, -4], [0, -2]] },
-  { label: 'Alegría', lines: 'M4 2h2v1H4zM10 2h2v1h-2zM5 3h1v1H5zM10 3h1v1h-1zM6 4h1v1H6zM9 4h1v1H9zM7 5h2v1H7z', motion: [[0, 0], [0, -3], [0, -8], [0, -5], [0, -2], [0, 0]] },
-  { label: 'Tristeza', lines: 'M4 2h2v1H4zM10 2h2v1h-2zM7 4h2v1H7zM6 5h1v1H6zM9 5h1v1H9z', marks: 'M5 3h1v2H5zM10 3h1v2h-1z', motion: [[0, 0], [0, 1], [0, 2], [0, 3]] },
-  { label: 'Enojo', lines: 'M4 1h1v1H4zM5 2h2v1H5zM11 1h1v1h-1zM9 2h2v1H9zM6 5h4v1H6z', motion: [[0, 0], [-2, 0], [2, 0], [0, 0]] },
-  { label: 'Sorpresa', lines: 'M5 1h1v2H5zM10 1h1v2h-1zM7 4h2v2H7z', motion: [[0, 0], [0, -5], [0, -9], [0, -5], [0, -1], [0, 0]] },
+  // Risa, alegría, tristeza, enojo y sorpresa.
+  { lines: 'M4 2h2v1H4zM10 2h2v1h-2zM6 4h4v2H6z', motion: [[0, 0], [0, -2], [0, -4], [0, -2]] },
+  { lines: 'M4 2h2v1H4zM10 2h2v1h-2zM5 3h1v1H5zM10 3h1v1h-1zM6 4h1v1H6zM9 4h1v1H9zM7 5h2v1H7z', motion: [[0, 0], [0, -3], [0, -8], [0, -5], [0, -2], [0, 0]] },
+  { lines: 'M4 2h2v1H4zM10 2h2v1h-2zM7 4h2v1H7zM6 5h1v1H6zM9 5h1v1H9z', marks: 'M5 3h1v2H5zM10 3h1v2h-1z', motion: [[0, 0], [0, 1], [0, 2], [0, 3]] },
+  { lines: 'M4 1h1v1H4zM5 2h2v1H5zM11 1h1v1h-1zM9 2h2v1H9zM6 5h4v1H6z', motion: [[0, 0], [-2, 0], [2, 0], [0, 0]] },
+  { lines: 'M5 1h1v2H5zM10 1h1v2h-1zM7 4h2v2H7z', motion: [[0, 0], [0, -5], [0, -9], [0, -5], [0, -1], [0, 0]] },
 ];
 
 const PAPERS = ['rosa', 'dorado', 'cielo', 'lila', 'menta'];
@@ -65,7 +66,7 @@ function pose({ time, face }) {
 export function createConfessionsScene(root, { now, still }) {
   mount(root, html`<section class="sc sc-confessions">
     <h1 class="title">Confesiones</h1>
-    <svg class="confession-stage" viewBox="0 0 160 72" shape-rendering="crispEdges" role="img"
+    <svg class="confession-stage" viewBox="0 12 160 60" shape-rendering="crispEdges" role="img"
       aria-label="Claude lee papelitos de colores, reacciona y los tira a la papelera">
       <path class="confession-floor" d="M6 59h148v1H6zM23 63h114v1H23zM43 67h74v1H43z"/>
       <g class="confession-desk">
@@ -87,7 +88,6 @@ export function createConfessionsScene(root, { now, still }) {
         <path class="confession-bin-slats" d="M127 46h2v10h-2zM133 46h2v10h-2zM139 46h2v10h-2z"/>
         <path class="confession-edge" data-lid d="M128 38h12v2h5v1h2v2h-26v-2h2v-1h5z"/>
       </g>
-      <text class="confession-reaction" data-reaction x="80" y="14" text-anchor="middle"></text>
     </svg>
   </section>`);
 
@@ -100,7 +100,6 @@ export function createConfessionsScene(root, { now, still }) {
   const slip = $('[data-slip]', root);
   const stack = $('[data-stack]', root);
   const lid = $('[data-lid]', root);
-  const caption = $('[data-reaction]', root);
   let session;
   let painted;
   let raf = 0;
@@ -116,8 +115,6 @@ export function createConfessionsScene(root, { now, still }) {
     mask.setAttribute('d', p.reaction ? 'M4 1h8v5H4z' : '');
     expression.setAttribute('d', p.reaction ? frame.face.lines : '');
     tears.setAttribute('d', p.reaction ? frame.face.marks ?? '' : '');
-    const label = p.reaction ? frame.face.label : '';
-    if (caption.textContent !== label) caption.textContent = label;
     slip.dataset.paper = frame.paper;
     stack.dataset.paper = frame.nextPaper;
     slip.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${p.turn ?? 0} 6 3)`);
