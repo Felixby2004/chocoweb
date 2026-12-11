@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Jugador · Chocoweb</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/jugador.css">
+</head>
+<body>
+  <canvas id="player-noel" class="player-noel" width="384" height="216" aria-hidden="true" hidden></canvas>
+  <main class="player">
+    <header class="player-header">
+      <h1>chocoweb<span>/jugador</span></h1>
+      <form action="/jugador/salir" method="post" id="logout" hidden><button type="submit">Salir</button></form>
+    </header>
+    <section id="login" class="player-section" hidden>
+      <p>Usa tu correo institucional @unitru.edu.pe.</p>
+      <a class="player-button" id="google" href="/jugador/google">Iniciar sesión con Google</a>
+    </section>
+    <section id="profile" class="player-section" hidden>
+      <h2>Registra tu nombre</h2>
+      <form class="player-form" id="name-entry">
+        <label for="full-name">Nombres y apellidos</label>
+        <input id="full-name" name="name" type="text" maxlength="60" autocomplete="name" required aria-describedby="name-note">
+        <p class="muted" id="name-note">Tu nombre se guardará para este evento y quedará fijo.</p>
+        <button type="submit">Guardar nombre</button>
+      </form>
+    </section>
+    <section id="balance" class="player-section" hidden>
+      <h2>Mi saldo</h2>
+      <p class="balance"><strong id="points"></strong> puntos</p>
+    </section>
+    <nav class="player-nav" id="player-nav" hidden>
+      <a id="open-bets" href="/jugador/apuestas">Apuestas de actividades</a>
+      <a id="back-balance" href="/jugador">Volver al saldo</a>
+    </nav>
+    <div id="markets"></div>
+    <p id="status" role="status">Conectando…</p>
+  </main>
+  <script type="module" src="/js/jugador.js"></script>
+</body>
+</html>

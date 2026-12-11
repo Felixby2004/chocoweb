@@ -5,12 +5,12 @@
 // La nieve queda detrás del contenido (el canvas va primero en el escenario y no recibe clics), así que
 // nunca tapa un texto. La guirnalda vive en los primeros 3u de arriba, encima del marco, sin tocarlo.
 
-const W = 384;
-const H = 216;
 const FPS = 12;
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export function createNoel({ canvas }) {
+  const W = canvas.width;
+  let H = canvas.height;
   const ctx = canvas.getContext('2d');
   let timer = 0;
   let on = false;
@@ -112,15 +112,16 @@ export function createNoel({ canvas }) {
     const starPhase = still ? 0 : Math.floor(t / 550);
     const gold = color('--gold', '#ffd54a');
     for (const s of stars) {
+      const x = Math.round(s.x * W / 384);
       const bright = (s.p + starPhase) % 3 === 0;
       ctx.fillStyle = gold;
       ctx.globalAlpha = bright ? 0.85 : 0.2;
-      ctx.fillRect(s.x, s.y, 1, 1);
+      ctx.fillRect(x, s.y, 1, 1);
       if (bright) {
-        ctx.fillRect(s.x - 1, s.y, 1, 1);
-        ctx.fillRect(s.x + 1, s.y, 1, 1);
-        ctx.fillRect(s.x, s.y - 1, 1, 1);
-        ctx.fillRect(s.x, s.y + 1, 1, 1);
+        ctx.fillRect(x - 1, s.y, 1, 1);
+        ctx.fillRect(x + 1, s.y, 1, 1);
+        ctx.fillRect(x, s.y - 1, 1, 1);
+        ctx.fillRect(x, s.y + 1, 1, 1);
       }
     }
     ctx.globalAlpha = 1;
@@ -226,6 +227,13 @@ export function createNoel({ canvas }) {
   }
 
   return {
+    resize(height) {
+      if (height === H) return;
+      H = height;
+      canvas.height = H;
+      reset();
+      if (on) frame(performance.now());
+    },
     // on: ¿tema encendido? calm: con movimiento reducido solo queda la guirnalda quieta.
     set(next, { calm = false } = {}) {
       if (next === on && still === calm) return;

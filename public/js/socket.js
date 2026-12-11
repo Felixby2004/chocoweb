@@ -1,6 +1,9 @@
+import { connectHttp } from './http-state.js';
+
 // Cliente WebSocket con reconexión. Sirve a /pantalla (solo lee) y a /control (lee y manda comandos).
 
 export function connect({ role, preview = false, onState, onStatus }) {
+  if (document.documentElement.dataset.transporte === 'http') return connectHttp({ role, preview, onState, onStatus });
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const url = `${proto}://${location.host}/ws?role=${role}${preview ? '&preview=1' : ''}`;
   let ws;

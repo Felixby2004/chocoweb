@@ -8,12 +8,13 @@ web
 
 ## Stack
 
-Servidor Node propio (Express + WebSocket), sin build, con el estado guardado en un archivo JSON local. HTML, CSS y JavaScript de módulos en el navegador. Elegido por el usuario. Se ejecuta con `npm start` en una laptop o un VPS.
+HTML, CSS y JavaScript de módulos en el navegador, con Express en el servidor. En local o en un VPS, `npm start` usa WebSocket y un archivo JSON. En Vercel, las tres vistas consultan por HTTP el mismo estado de Supabase, con PostgreSQL para el evento y Storage privado para las fotos.
 
 ## Users
 
 - **Operador** (una o dos personas del equipo organizador). Está en `/control`, con laptop o celular, durante el evento. Dirige lo que sale en la sala: itinerario, cuenta regresiva, sorteos, puntajes, premios. Necesita un panel que entienda de un vistazo, con acciones que no se puedan hacer por error frente al público.
 - **Asistentes** de Premios Sistemas (estudiantes y docentes). Ven `/pantalla` en un proyector o TV grande, en una sala a media luz, a varios metros de distancia. No tocan nada. Algunos de ellos son quienes salen sorteados para jugar.
+- **Jugadores**. Usan `/jugador` desde su teléfono para consultar su saldo y apostar puntos del evento a una persona o equipo en una actividad.
 
 ## Product Purpose
 
@@ -36,17 +37,18 @@ Es una herramienta a medida para un evento de Sistemas, hecha en código y con a
 
 Confirmado:
 - `/control` permite conducir el itinerario en vivo, preparar actividades sin mostrarlas todavía, transmitir sorteos de jugadores o publicar una actividad abierta, registrar participación y puestos, y consultar y corregir el leaderboard.
-- El itinerario avanza a mano, no por reloj. `/pantalla` muestra la fecha, los bloques pasados tachados, el bloque actual invertido, el siguiente, la cuenta hasta el siguiente bloque y una barra de progreso. La actividad vinculada se ve como etiqueta; si falta definirla, dice `por sortear`.
+- El itinerario avanza a mano. La cuenta hasta el siguiente bloque usa la fecha y la zona horaria del evento. `/pantalla` muestra los bloques pasados tachados y el actual invertido, con el siguiente bloque, la actividad vinculada y la barra de progreso.
 - Las actividades pueden sortear jugadores o ser abiertas. Las abiertas requieren una acción explícita de **Publicar actividad**; ambas permiten registrar participantes y puestos para sumar puntos.
 - Sorteo: el servidor elige la actividad y `/pantalla` centra su tarjeta en un carrusel horizontal; después giran hacia abajo las ruletas de jugadores. Un jugador no puede repetirse dentro de la misma partida.
 - Desempate: con un 10 % de probabilidad por sorteo de jugadores (y solo si hay más presentes que puestos) un puesto queda entre dos participantes; el servidor elige el ganador y el tipo de duelo. El duelo se muestra a pantalla completa cuando todas las ruletas se han detenido. Quien pierde no entra a la partida. El operador puede apagar los desempates o forzar uno desde `/control`.
-- Leaderboard individual con historial, ajustes manuales con motivo y deshacer. En una actividad por equipos, cada integrante suma los puntos del puesto de su equipo; en una individual, los puntos se asignan a quienes ocupan cada puesto.
-- Premios Sistemas: el menú muestra las 37 categorías en el orden del Excel; al seleccionar una, `/pantalla` muestra al ganador definitivo y al segundo puesto. El servidor sortea el lado del ganador y lo conserva hasta seleccionar otra categoría. Antes de revelar se ven ambos nombres y el `VS`; al revelar desaparecen el segundo puesto y el `VS`, y el recuadro del ganador se centra horizontal y verticalmente, con el título centrado arriba y el resaltado del botón existente. La frase icónica muestra solo al ganador.
+- Leaderboard individual con historial, ajustes manuales y deshacer. Los tres primeros puestos de cada actividad suman 100, 50 y 25 puntos, respectivamente. En equipos cada integrante recibe el puntaje completo del puesto. Después de la victoria, el servidor transmite el Top 5 individual al proyector y a la vista previa.
+- `/jugador` requiere una cuenta de Google Workspace `@unitru.edu.pe`. En el primer ingreso, el jugador guarda sus nombres y apellidos. Conserva ese nombre y sus puntos al volver. El saldo empieza en 1.000 y las apuestas se consultan en una vista aparte, solo para actividades.
+- Premios Sistemas conserva las 37 categorías iniciales, ganadores y segundos puestos. Desde el panel se pueden subir dos fotos por categoría. Al elegirla, se proyecta una foto y el botón superior revela el nombre y la foto del ganador.
 - Interfaz en español.
 
 Sin definir (no inventar):
-- Una mecánica adicional de entrega o de apuestas para los "Premios Sistemas". No se implementa en este paso.
-- Fecha y hora reales del inicio, itinerario real, lista real de participantes y catálogo real de juegos. Hay datos de ejemplo, marcados como de ejemplo, que se reemplazan desde `/control`.
+- Una mecánica adicional de entrega para los «Premios Sistemas». Las apuestas pertenecen a las actividades.
+- Fecha y hora del inicio e itinerario, a cargo del operador. La lista de participantes se forma con las inscripciones de Google. Se conserva el catálogo de actividades.
 - Si quien ya jugó puede salir en otros juegos. Por defecto sí puede, con una opción para excluirlo.
 - Qué referencia exacta quiso el usuario con «el combate de pureya entre números cuando quedaban empatados». Se interpretó como un desempate entre dos candidatos resuelto con un duelo corto y animado; si era otra mecánica, se ajusta.
 
@@ -56,7 +58,7 @@ Nombre: Chocoweb. Estética pedida por el usuario: colores principalmente oscuro
 
 ## Evidence on Hand
 
-No hay logo, marca, fotos ni datos reales del evento. Los nombres, horarios y juegos que aparezcan son de ejemplo y deben señalarse como tales.
+Los Premios Sistemas conservan sus categorías y resultados. El operador carga las fotos y prepara el itinerario.
 
 ## Product Principles
 

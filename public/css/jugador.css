@@ -1,0 +1,86 @@
+.player {
+  position: relative;
+  z-index: 1;
+  width: min(100% - 2rem, 34rem);
+  margin: 2rem auto;
+  display: grid;
+  gap: 1rem;
+  font-size: 1.25rem;
+}
+.player-noel {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.player-noel[hidden] { display: none; }
+.player-nav a { color: var(--ink-2); }
+#name-entry input {
+  width: 100%;
+  padding: .45rem .65rem;
+  border: 1px solid var(--line-strong);
+  background: var(--ground);
+  color: var(--ink);
+}
+.player-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 1rem;
+}
+.player h1,
+.player h2,
+.balance strong { font-family: var(--font-game); font-weight: 400; }
+.player h1, .player h2 { font-size: .8rem; line-height: 1.6; margin: 0; overflow-wrap: anywhere; }
+.player h1 span { color: var(--ink-3); }
+.player h3, .player p { margin: 0; }
+.player-section, .player-form {
+  display: grid;
+  align-items: start;
+  justify-items: start;
+  gap: .8rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  background: var(--raise);
+}
+.player-section[hidden] { display: none; }
+.player-form { padding: 0; border: 0; width: 100%; }
+#markets { display: grid; gap: .8rem; }
+.player-section legend { padding: 0; margin-bottom: .35rem; }
+.player-section fieldset { border: 0; padding: 0; margin: 0; min-width: 0; width: 100%; }
+.player label { display: flex; align-items: center; gap: .55rem; min-height: 2.2rem; overflow-wrap: anywhere; }
+.player input { accent-color: var(--ink); }
+.player input[type="number"] {
+  width: min(7rem, 50%);
+  padding: .4rem .55rem;
+  border: 1px solid var(--line-strong);
+  background: var(--ground);
+  color: var(--ink);
+}
+.player button, .player-button {
+  display: inline-block;
+  border: 1px solid var(--line-strong);
+  min-height: 2.4rem;
+  padding: .45rem .85rem;
+  background: var(--ink);
+  color: var(--on-cursor);
+  text-decoration: none;
+  cursor: pointer;
+}
+.player button:disabled { opacity: .6; cursor: default; }
+.player [hidden] { display: none; }
+.player :focus-visible { outline: 2px solid var(--changed); outline-offset: 3px; }
+.player .muted { color: var(--ink-3); }
+.player #status[data-error] { color: var(--bad); }
+.balance { display: flex; flex-wrap: wrap; align-items: baseline; gap: .55rem; }
+.balance strong { font-size: 1.6rem; }
+@media (max-width: 26rem) {
+  .player { width: calc(100% - 1.2rem); margin: 1.2rem auto; }
+  .player h1 { font-size: .65rem; }
+}

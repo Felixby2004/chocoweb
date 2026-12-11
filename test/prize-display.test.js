@@ -2,57 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prizeDisplay } from '../public/js/prize-display.js';
 
-test('antes de revelar se ven ambos contendientes y el VS en los lados sorteados', () => {
-  for (const winnerSide of ['left', 'right']) {
-    const display = prizeDisplay({
-      title: 'Premio de prueba',
-      winner: 'Ganador definitivo',
-      runnerUp: 'Segundo puesto',
-      revealed: false,
-    }, winnerSide);
-    const winner = display.contestants.find((contestant) => contestant.role === 'winner');
-    const second = display.contestants.find((contestant) => contestant.role === 'runner-up');
+const prize = { title: 'Categoría de ensayo', winner: 'Ganador', runnerUp: 'Finalista', winnerImage: 'ganador.png', runnerUpImage: 'finalista.png' };
 
-    assert.equal(display.contestants.length, 2);
-    assert.equal(display.showVersus, true);
-    assert.equal(winner.position, winnerSide);
-    assert.equal(second.position, winnerSide === 'left' ? 'right' : 'left');
-    assert.equal(winner.highlighted, false);
-  }
+test('la selección muestra una foto sin indicar el ganador', () => {
+  assert.deepEqual(prizeDisplay(prize, 'right'), { title: prize.title, image: '/premios/imagen/finalista.png', revealed: false });
+  assert.equal(prizeDisplay(prize, 'left').image, '/premios/imagen/ganador.png');
 });
 
-test('al revelar desaparecen el segundo y el VS, y el ganador queda en su lado con ámbar', () => {
-  for (const winnerSide of ['left', 'right']) {
-    const display = prizeDisplay({
-      title: 'Premio de prueba',
-      winner: 'Ganador definitivo',
-      runnerUp: 'Segundo puesto',
-      revealed: true,
-    }, winnerSide);
-
-    assert.deepEqual(display.contestants, [{
-      position: winnerSide,
-      role: 'winner',
-      name: 'Ganador definitivo',
-      highlighted: true,
-    }]);
-    assert.equal(display.showVersus, false);
-  }
-});
-
-test('la frase icónica muestra solo al ganador', () => {
-  const display = prizeDisplay({
-    title: 'A LA FRASE ICÓNICA DEL AÑO',
-    winner: 'Frase ganadora',
-    runnerUp: '',
-    revealed: true,
+test('al revelar aparecen la foto del ganador y su nombre', () => {
+  assert.deepEqual(prizeDisplay({ ...prize, revealed: true }, 'right'), {
+    title: prize.title, name: prize.winner, image: '/premios/imagen/ganador.png', revealed: true,
   });
+});
 
-  assert.deepEqual(display.contestants, [{
-    position: 'center',
-    role: 'winner',
-    name: 'Frase ganadora',
-    highlighted: true,
-  }]);
-  assert.equal(display.showVersus, false);
+test('si falta una foto se muestra la disponible y se conserva la revelación', () => {
+  assert.equal(prizeDisplay({ ...prize, runnerUpImage: null }, 'right').image, '/premios/imagen/ganador.png');
+  assert.equal(prizeDisplay({ ...prize, winnerImage: null, revealed: true }).name, prize.winner);
+  assert.equal(prizeDisplay({ ...prize, runnerUp: '' }, 'right').image, '/premios/imagen/ganador.png');
 });

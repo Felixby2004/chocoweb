@@ -1,27 +1,13 @@
-export function prizeDisplay(prize, winnerSide = 'left') {
-  const runnerUp = typeof prize.runnerUp === 'string' ? prize.runnerUp.trim() : '';
-  const revealed = prize.revealed === true;
-  const winner = {
-    position: runnerUp ? (winnerSide === 'right' ? 'right' : 'left') : 'center',
-    role: 'winner',
-    name: prize.winner ?? '',
-    highlighted: revealed,
-  };
-  const second = runnerUp
-    ? {
-        position: winner.position === 'left' ? 'right' : 'left',
-        role: 'runner-up',
-        name: runnerUp,
-        highlighted: false,
-      }
-    : null;
-  const contestants = second && !revealed
-    ? (winner.position === 'left' ? [winner, second] : [second, winner])
-    : [winner];
+export const prizeImageUrl = (key) => key ? '/premios/imagen/' + key : '';
 
-  return {
-    title: prize.title ?? '',
-    contestants,
-    showVersus: Boolean(second && !revealed),
+export function prizeDisplay(prize, winnerSide = 'left') {
+  if (prize.revealed) return {
+    title: prize.title,
+    name: prize.winner,
+    image: prizeImageUrl(prize.winnerImage),
+    revealed: true,
   };
+  const runnerPhoto = prize.runnerUp ? prize.runnerUpImage : null;
+  const image = (winnerSide === 'right' && runnerPhoto) || prize.winnerImage || runnerPhoto;
+  return { title: prize.title, image: prizeImageUrl(image), revealed: false };
 }

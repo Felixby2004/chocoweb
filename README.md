@@ -4,6 +4,7 @@ Control remoto y pantalla en vivo para un evento de un solo día.
 
 - `/pantalla` es pública. Se abre en el proyector o la TV y solo muestra.
 - `/control` pide contraseña. Desde ahí se maneja todo lo que sale en `/pantalla`, en vivo y sin recargar.
+- `/jugador` muestra el saldo después de ingresar con Google mediante un correo institucional.
 
 Lo que se ve en `/pantalla` depende de lo que se haga en `/control`: contador hasta el inicio, itinerario, sorteo con ruleta, leaderboard y Premios Sistemas.
 
@@ -26,18 +27,55 @@ Abre `http://localhost:3000/pantalla` y `http://localhost:3000/control`.
 | `DATA_DIR` | Carpeta donde se guarda `state.json`. | `./data` |
 | `SESSION_SECRET` | Firma de la cookie de sesión. | Se deriva de la contraseña. |
 | `TRUST_PROXY` | Pon `1` detrás de un proxy con HTTPS para que la cookie salga como `Secure`. | apagado |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Credenciales del cliente OAuth **Aplicación web** para `/jugador`. | Acceso de jugador desactivado. |
+| `PUBLIC_URL` | Dirección HTTPS pública, compartida con los jugadores. | `http://localhost:<PORT>` para ensayo local. |
+| `GOOGLE_REDIRECT_URI` | URL de retorno registrada en Google si se necesita especificar. | `/jugador/google/retorno` en `PUBLIC_URL`. |
 
-Todo el estado (participantes, puntos, itinerario, juegos, premios) se guarda en `data/state.json` y sobrevive a un reinicio. Para empezar de cero, borra ese archivo con el servidor apagado.
+En local, el estado se guarda en `data/state.json` y el servidor sincroniza el proyector por WebSocket. Usa el [script de limpieza](#limpiar-y-restaurar-datos-de-prueba) para empezar de cero con respaldo.
+
+## Desplegar en Supabase y Vercel
+
+Vercel sirve `/pantalla`, `/control` y `/jugador` desde el mismo dominio. Supabase guarda los datos del evento en PostgreSQL y las fotos de los premios en un bucket privado. La pantalla y el panel consultan el estado compartido por HTTP. El servidor sigue marcando el inicio de los sorteos y el paso al Top 5.
+
+1. **Supabase.** Crea un proyecto con **Data API** habilitada. Abre **SQL Editor > New query**, pega el contenido de la [migración SQL](supabase/migrations/20261211000000_chocoweb.sql) y pulsa **Run**. Copia la URL del proyecto y crea una clave secreta de servidor en **Settings > API Keys**.
+2. **Importación opcional.** Si quieres publicar el catálogo y los resultados que ya tienes en local, pon `SUPABASE_URL` y `SUPABASE_SECRET_KEY` en un `.env` local y ejecuta el comando siguiente antes de abrir el sitio publicado por primera vez. Importa el estado y sus fotos, si las tiene. Usa el archivo limpio actual para evitar cargar participantes de un ensayo. Si omites el paso, la primera visita que consulta el estado inicializa el catálogo y los 37 premios de base, con la lista de participantes vacía.
+
+   ```powershell
+   node --env-file=.env scripts/supabase.js importar
+   ```
+
+   Puedes añadir la ruta de otro `state.json` al final del comando. El script solo importa en un proyecto que aún no tiene un evento.
+3. **GitHub y Vercel.** Sube el código a GitHub e importa el repositorio con **Add New > Project** en Vercel. Deja la raíz del repositorio y la configuración de [`vercel.json`](vercel.json). Añade las variables en el entorno **Production**.
+
+   | Variable | Valor |
+   |---|---|
+   | `SUPABASE_URL` | URL del proyecto, como `https://tu-proyecto.supabase.co`. |
+   | `SUPABASE_SECRET_KEY` | Clave de Supabase que empieza por `sb_secret_`. Si usas la clave heredada `service_role`, guárdala como `SUPABASE_SERVICE_ROLE_KEY`. |
+   | `CONTROL_PASSWORD` | Contraseña nueva de `/control`. |
+   | `SESSION_SECRET` | Cadena aleatoria para firmar sesiones. Puedes generarla con el comando de abajo. |
+   | `PUBLIC_URL` | Dirección HTTPS de producción, como `https://chocoweb.vercel.app`. |
+   | `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | Credenciales del cliente OAuth web. Activa el inicio de sesión en `/jugador`. |
+   | `GOOGLE_REDIRECT_URI` | Opcional. Por defecto se toma `/jugador/google/retorno` de `PUBLIC_URL`. |
+
+   ```powershell
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
+
+   Los valores de ejemplo están en [`.env.example`](.env.example). Guarda las claves reales en Vercel y en tu `.env` local, que Git ignora.
+4. **Google.** Cuando tengas el dominio de producción, abre **Google Auth Platform > Clients**. Crea o edita un cliente **Aplicación web** y añade `https://chocoweb.vercel.app/jugador/google/retorno` en **URI de redireccionamiento autorizados**, usando tu dominio real. En **Audience**, permite las cuentas del evento. **Internal** solo está disponible para un proyecto de la organización de Google Workspace. Si usas **External** en modo de prueba, agrega las cuentas de prueba. Chocoweb verifica que el correo pertenezca a `@unitru.edu.pe`. Guarda las credenciales en Vercel y vuelve a desplegar para aplicar los cambios. [Google OAuth para aplicaciones web](https://developers.google.com/identity/protocols/oauth2/web-server)
+5. **Prueba desde dos equipos.** Abre `/pantalla` en el proyector, inicia sesión en `/control` y cambia de escena. Abre `/jugador` desde un móvil e ingresa con Google. El enlace que comparte `/control` usa la dirección del sitio desde el que lo abriste.
+
+[Importar un repositorio a Vercel](https://vercel.com/docs/git/vercel-for-github) · [Claves de API en Supabase](https://supabase.com/docs/guides/api/api-keys)
 
 ## Antes del evento
 
-La primera vez, el servidor arranca con datos de ejemplo y `/control` muestra un aviso ámbar y `/pantalla` dice «datos de ejemplo» abajo. Reemplázalos en la pestaña **Datos**:
+Una instalación nueva conserva el catálogo inicial y arranca sin participantes, fecha ni itinerario. Configura el evento desde el panel:
 
 1. **Contador**: nombre del evento y hora de inicio.
-2. **Datos > Participantes**: pega los nombres, uno por línea.
+2. **Datos > Participantes**: comprueba quién se inscribió con Google y marca las ausencias.
 3. **Datos > Itinerario**: horas, bloques y la actividad vinculada (o «por sortear»).
-4. **Datos > Actividades**: nombre, tipo, instrucciones, participación abierta o por sorteo, formato individual o por equipos y puntos por puesto y por participar.
-5. **Premios Sistemas**: las 37 categorías y sus resultados iniciales aparecen como cartas, en el orden del Excel. Selecciona una carta para mostrar el enfrentamiento en `/pantalla`; el servidor sortea el lado del ganador y lo conserva hasta seleccionar otra categoría. Antes de revelar se ven ambos recuadros y el `VS`; al revelar desaparecen el segundo puesto y el `VS`, y el recuadro del ganador se centra con el título arriba. «A la frase icónica del año» no tiene segundo puesto.
+4. **Datos > Actividades**: nombre, tipo, instrucciones, participación abierta o por sorteo, formato individual o por equipos y cantidad de jugadores.
+5. **Premios Sistemas**: elige una categoría y carga una foto para cada finalista en la parte superior. Guarda una categoría nueva antes de subir sus fotos.
 
 Abre `/pantalla` en el equipo del proyector y ponla a pantalla completa (F11). Si quieres sonido, enciende `música` y `efectos` en el pie de la pantalla (teclas `M` y `E`; se pueden usar por separado o juntos): el navegador no deja sonar nada sin un gesto, así que la preferencia se guarda pero hay que volver a tocar tras recargar. Si el equipo tiene desactivadas las animaciones del sistema, las ruletas no giran y no hay transiciones entre escenas. Para forzarlas abre `/pantalla?motion=full`.
 
@@ -49,9 +87,11 @@ En `/control`, a la izquierda ves lo que ve la sala y cinco botones para cambiar
 
 **Actividades** (pestaña Actividades): prepara el sorteo en privado; la sala no cambia hasta que confirmes **Mostrar en pantalla > Actividades / Sorteo**. Para una actividad por sorteo, la pantalla recorre un carrusel horizontal y centra la actividad que ya eligió el servidor; después giran hacia abajo las ruletas de jugadores. Si es por equipos, salen agrupados; nadie se repite dentro de la partida. Para una actividad abierta no hay ruleta de personas: pulsa **Publicar actividad** cuando quieras mostrar sus instrucciones.
 
-Al terminar, registra quiénes participaron y los puestos. El cierre suma los puntos por puesto y, si corresponde, por participar. El resultado se muestra en `/pantalla` y actualiza el leaderboard.
+Al terminar, registra los puestos y pulsa **Terminar actividad y dar puntos**. El primer puesto suma 100 puntos, el segundo 50 y el tercero 25. Desde el cuarto puesto se suman 0 puntos. En equipos, cada integrante recibe el puntaje íntegro del puesto. En la victoria y el resumen cada integrante aparece por nombre con su puntaje. Después ambas pantallas pasan al Top 5 individual. **Deshacer cierre** restaura los puntos, las marcas de quién ya jugó, la fase anterior y la liquidación de apuestas de esa partida.
 
-**Leaderboard**: la pestaña permite buscar participantes, consultar su historial, ajustar puntos con un motivo y deshacer movimientos o un cierre completo. El operador elige cuántas posiciones aparecen en `/pantalla`.
+Una vez que paran las ruletas, cada cupo tiene **Volver a sortear**. Solo ese cupo cambia y se respetan las reglas de repetición. Al confirmar el reparto, la arena sigue la actividad por defecto o admite el estilo explícito del selector.
+
+**Leaderboard**: la pestaña permite buscar participantes, consultar su historial, ajustar puntos con un motivo y deshacer movimientos o un cierre completo. El operador elige cuántas posiciones aparecen al abrir esta escena manualmente. Tras cada partida se muestran las cinco primeras personas.
 
 **Desempate**: con un 10 % de probabilidad (y solo si hay más presentes que puestos), un puesto del sorteo de jugadores queda empatado entre dos participantes. La ruleta de ese puesto se detiene a media fila, entre los dos nombres, con un `vs`. Cuando todas las ruletas se han detenido, `/pantalla` pasa a pantalla completa y juega un duelo pixel (vaqueros, samurái, tanques, magos, bolas de nieve o sumo, al azar) con la inicial de cada nombre sobre la cabeza de los luchadores. Hay un solo ganador: entra a la partida y el otro queda fuera. El duelo dura unos 12 a 13 segundos: cae el cartel `EMPATE`, entran los dos con sus nombres, el `VS` golpea, la cámara se acerca mientras un marco late, y el golpe que decide se congela un instante con una palabra grande (`¡BANG!`, `¡CORTE!`…). Luego la ruleta gira otra vez y se detiene en el ganador. Los botones de ganador de la partida se habilitan cuando termina todo.
 
@@ -63,9 +103,34 @@ El azar sale del servidor (`crypto.randomInt`). Las pantallas solo animan el res
 
 **Sonido en sala** (panel de la izquierda): «Música» y «Efectos» permiten o silencian cada canal en todas las pantallas abiertas. No pueden encenderlos: cada `/pantalla` los activa con sus propios botones.
 
-**Premios Sistemas**: al seleccionar una carta, `/pantalla` muestra el ganador definitivo y el segundo puesto, en lados sorteados por el servidor y estables hasta otra selección. Antes de revelar se ven ambos recuadros y el `VS`; al revelar desaparecen el segundo puesto y el `VS`, y el recuadro del ganador queda centrado horizontal y verticalmente, con el título centrado arriba y el resaltado ámbar. La categoría de la frase icónica muestra solo al ganador.
+**Premios Sistemas**: al seleccionar una carta se muestra una de las fotos. Pulsa **Revelar en pantalla**, arriba de las categorías, para mostrar la foto y el nombre del ganador. Las categorías, ganadores y segundos puestos se editan en el formulario de abajo.
 
 **Color de la pantalla** (panel de la izquierda): «Auto» sigue la hora, «Tarde» y «Noche» fijan el color de toda la sala, y las dos horas («Empieza a oscurecer» y «Ya es de noche») marcan entre qué momentos pasa de uno a otro (17:30 y 19:30 por defecto, en la zona horaria del evento). Solo se ve con «Navidad» encendida.
+
+## Acceso de Google en local
+
+1. En Google Cloud, crea o elige un proyecto y configura **Google Auth Platform**. En **Clients**, crea un cliente OAuth de tipo **Aplicación web**.
+2. En **URI de redireccionamiento autorizados**, registra `http://localhost:3000/jugador/google/retorno`. Usa el mismo host y puerto al abrir el sitio.
+3. Configura estas variables en PowerShell y arranca el servidor:
+
+   ```powershell
+   $env:GOOGLE_CLIENT_ID = 'tu-id-de-cliente'
+   $env:GOOGLE_CLIENT_SECRET = 'tu-secreto-de-cliente'
+   $env:GOOGLE_REDIRECT_URI = 'http://localhost:3000/jugador/google/retorno'
+   npm start
+   ```
+
+4. Abre `http://localhost:3000/jugador` e inicia sesión con una cuenta `@unitru.edu.pe`. En el primer ingreso el jugador escribe sus nombres y apellidos. El perfil queda vinculado al identificador de Google y conserva el nombre entre sesiones.
+
+Este ensayo corre en la misma computadora, sin desplegar la aplicación. Para compartir el enlace con otros dispositivos, usa una URL HTTPS accesible desde ellos, configura `PUBLIC_URL` y registra su ruta `/jugador/google/retorno` en Google. La audiencia del cliente y las políticas de Google Workspace deben permitir las cuentas institucionales del evento.
+
+## Saldo y apuestas
+
+`/jugador` muestra el saldo. El enlace **Apuestas de actividades** lleva a una vista aparte mientras hay apuestas en curso. Cada persona empieza con 1.000 puntos y puede hacer una apuesta por ronda. Después de confirmar a los participantes o publicar una actividad abierta, usa **Abrir apuestas**. Al cerrar la actividad se devuelve la apuesta a quienes acertaron y se distribuye el pozo de los perdedores en proporción al monto apostado. Cancelar la apuesta devuelve los puntos.
+
+## Limpiar y restaurar datos de prueba
+
+Con el servidor apagado, `node scripts/datos-locales.js limpiar` crea un respaldo completo de `state.json` en `DATA_DIR/respaldos`. Después retira participantes, puntajes, rondas e itinerario y deja el contador sin fecha. Conserva el catálogo de actividades, los premios y las fotos guardadas. `node scripts/datos-locales.js restaurar estado-….json` repone el estado de un respaldo por su nombre. Las fotos se guardan en `DATA_DIR/premios-img` y la limpieza las conserva.
 
 ## Cómo se ve
 
@@ -93,9 +158,12 @@ El azar sale del servidor (`crypto.randomInt`). Las pantallas solo animan el res
 ## Estructura
 
 ```
-server/        Express, WebSocket, sesión y reglas del sorteo
+server/        Express, sesiones y reglas del sorteo
   draw.js      Elección de juego y jugadores (sin repetidos) y desempate
   store.js     Estado, comandos y persistencia
+  supabase.js  Estado compartido y fotos privadas en producción
+api/           Función que atiende las rutas de Vercel
+supabase/      Migración de PostgreSQL y Storage
 public/        Lo que se sirve al navegador, sin paso de build
   pantalla.html, js/screen.js, css/screen.css, css/duel.css
   js/fx.js      Transiciones de pixeles entre escenas
@@ -129,11 +197,11 @@ PRODUCT.md     Qué es el producto y para quién
 npm test
 ```
 
-Cubren el sorteo (sin repetidos, equipos, presentes, reparto parejo y desempates), las actividades preparadas en privado, los cierres por puesto y participación, los ajustes y reversiones, el itinerario en vivo, el leaderboard y la autenticación. También prueban que `/control` se sincronice con `/pantalla`, los ajustes de sonido, las partituras, el arte y duración de duelos y sucesos, el rebote de Burpy y la paleta navideña (tarde/noche con contraste 7:1).
+Cubren el sorteo (sin repetidos, equipos, presentes, reparto parejo y desempates), los borradores, el cierre por puestos, las reversiones, el itinerario, el Top 5, el reparto de apuestas y el acceso con Google mediante un proveedor simulado. También prueban la sincronización, los ajustes de sonido, las partituras, los duelos y sucesos, el rebote de Burpy y la paleta navideña. Dos instancias del servidor conectadas a un Supabase simulado ejercitan el cierre, las actualizaciones concurrentes y la publicación de fotos.
 
 ## Seguridad
 
-- `/control` y su socket exigen la cookie de sesión (HttpOnly, SameSite Lax, 12 horas). Un origen ajeno no puede abrir el socket de control.
+- `/control` y sus comandos exigen la cookie de sesión (HttpOnly, SameSite Lax, 12 horas). El servidor verifica el origen en los comandos, por HTTP en Vercel y por WebSocket en local.
 - El login limita a 8 intentos cada 10 minutos por IP.
 - El socket de `/pantalla` es de solo lectura: no acepta comandos.
-- Si lo publicas en internet, ponlo detrás de HTTPS y define `TRUST_PROXY=1`.
+- Vercel pone el sitio detrás de HTTPS. Si usas un servidor propio con un proxy HTTPS, define `TRUST_PROXY=1`.

@@ -1,4 +1,5 @@
 import { connect } from '/js/socket.js';
+import { prizeImageUrl } from '/js/prize-display.js';
 import { $, $$, html, mount, dayText, split, pad2, toLocalInput, esc, activityIcon } from '/js/dom.js';
 import { SCENES, SCENE_LABEL, SPIN, DUELS, DUEL_KINDS, DUEL, FIGHT_STYLES, FIGHT_STYLE_KEYS, DEFAULT_POINTS_BY_PLACE, ACTIVITY_ICONS, ACTIVITY_ICON_KEYS, normalizeActivityIcon, activityTypeKey, activityTypeLabel, hex, modeText, playersSettleMs, teamLetter, secondsUntil } from '/js/shared.js';
 
@@ -37,13 +38,23 @@ const sock = connect({
   onState(msg) {
     state = msg.state;
     presence = msg.presence;
-    const changed = state.rev !== lastRev;
-    lastRev = state.rev;
+    const rev = state.controlRev ?? state.rev;
+    const changed = rev !== lastRev;
+    lastRev = rev;
     renderBar();
-    if (!changed) return;
+    if (!changed) {
+      const pot = $('[data-pot]');
+      if (pot && state.market) pot.textContent = state.market.total + ' puntos apostados';
+      if (ui.tab === 'leaderboard' && !panel.contains(document.activeElement)) renderPanel();
+      return;
+    }
     renderRemote();
     renderTabs();
     if (FORM_PANELS.has(ui.tab) && ui.dirty) {
+      if (ui.tab === 'premios') {
+        mount($('#prize-current'), prizeSelection());
+        for (const button of $$('[data-act="prize-select"]')) button.setAttribute('aria-pressed', String(Number(button.dataset.id) === state.selectedPrizeId));
+      }
       say('Hay cambios guardados por otra sesión. Guarda o descarta lo tuyo para verlos.', false);
       return;
     }
@@ -103,7 +114,7 @@ function renderRemote() {
   const notice = $('#notice');
   if (state.meta.sample) {
     notice.hidden = false;
-    mount(notice, html`<span>Estás viendo datos de ejemplo. Reemplaza participantes, itinerario y juegos antes del evento.</span><button class="btn btn-sm" data-act="tab" data-tab="datos">Ir a Datos</button>`);
+    mount(notice, html`<span>Este respaldo contiene datos de ejemplo. Revisa el estado antes del evento.</span><button class="btn btn-sm" data-act="tab" data-tab="datos">Ir a Datos</button>`);
   } else {
     notice.hidden = true;
   }
@@ -239,11 +250,11 @@ function panelItinerario() {
   const startAria = linked ? `Iniciar actividad: ${linked.name}` : cur?.activityPending ? 'Iniciar la actividad de este bloque' : '';
   const nextIndex = current < 0 ? 0 : current + 1;
   const nextItem = items[nextIndex];
-  const diff = nextItem ? secondsUntil(nextItem.time, state.event.tz, sock.now()) : null;
+  const diff = nextItem ? secondsUntil(nextItem.time, state.event.tz, sock.now(), state.event.startsAt) : null;
   const late = diff !== null && diff < 0;
   const eta = diff === null ? null : split(Math.abs(diff) * 1000);
-  const etaText = eta ? `${pad2(eta.h)}:${pad2(eta.m)}:${pad2(eta.s)}` : '--:--:--';
-  const etaLabel = !nextItem ? 'Último bloque' : late ? (current < 0 ? 'Primer bloque' : 'Siguiente bloque') : current < 0 ? 'Primer bloque en' : 'Siguiente bloque en';
+  const etaText = eta ? `${eta.d ? `${eta.d} d ` : ""}${pad2(eta.h)}:${pad2(eta.m)}:${pad2(eta.s)}` : '--:--:--';
+  const etaLabel = !nextItem ? 'Último bloque' : diff === null ? 'Fecha por definir' : late ? (current < 0 ? 'Primer bloque' : 'Siguiente bloque') : current < 0 ? 'Primer bloque en' : 'Siguiente bloque en';
   const progress = items.length && current >= 0 ? (current + 1) / items.length : 0;
   const rows = items.map((it, i) => {
     const on = i === current;
@@ -265,7 +276,7 @@ function panelItinerario() {
     </div>
     <div class="it-eta"><span data-it-eta-label>${etaLabel}</span> <b data-it-eta class="${late ? 'is-late' : ''}">${etaText}</b></div>
     <div class="it-progress" aria-hidden="true"><i style="transform:scaleX(${progress})"></i></div>
-    ${items.length ? html`<ol class="dump">${rows}</ol>` : html`<p class="empty">No hay actividades. Agrégalas en Datos.</p>`}`;
+    ${items.length ? html`<ol class="dump">${rows}</ol>` : html`<p class="empty">No hay bloques. Agrégalos en Datos.</p>`}`;
 }
 
 function updateItineraryReadout() {
@@ -281,11 +292,17 @@ function updateItineraryReadout() {
     eta.classList.remove('is-late');
     return;
   }
-  const diff = secondsUntil(item.time, state.event.tz, sock.now());
+  const diff = secondsUntil(item.time, state.event.tz, sock.now(), state.event.startsAt);
+  if (diff === null) {
+    if (label) label.textContent = 'Fecha por definir';
+    eta.textContent = '--:--:--';
+    eta.classList.remove('is-late');
+    return;
+  }
   const late = diff < 0;
   const t = split(Math.abs(diff) * 1000);
   if (label) label.textContent = late ? (current < 0 ? 'Primer bloque' : 'Siguiente bloque') : current < 0 ? 'Primer bloque en' : 'Siguiente bloque en';
-  eta.textContent = `${pad2(t.h)}:${pad2(t.m)}:${pad2(t.s)}`;
+  eta.textContent = `${t.d ? `${t.d} d ` : ""}${pad2(t.h)}:${pad2(t.m)}:${pad2(t.s)}`;
   eta.classList.toggle('is-late', late);
 }
 
@@ -306,7 +323,7 @@ function syncPlacementFields(form, count) {
   const desired = Math.max(1, Math.min(max, Number(count) || 1));
   const candidates = d.game.format === 'draw'
     ? d.players ?? []
-    : state.participants.filter((p) => p.present);
+    : state.participants.filter((p) => p.present && (!d.openParticipantIds || d.openParticipantIds.includes(p.id)));
   const grid = $('.placement-grid', form);
   let fields = $$('[data-place-row]', grid);
   while (fields.length < desired) {
@@ -321,6 +338,20 @@ function syncPlacementFields(form, count) {
   $('[data-act="place-remove"]', form).hidden = fields.length <= 1;
 }
 
+function marketControls() {
+  const market = state.market;
+  const ready = ['fighting', 'published'].includes(state.draw?.phase);
+  const link = html`<a class="textlink" href="/jugador/apuestas" target="_blank" rel="noopener">Abrir apuestas de jugador</a>`;
+  if (!ready && !market) return '';
+  return html`<section class="section market-control"><h3>Apuestas de puntos</h3>
+    ${market ? html`<p>${market.title} · ${market.status === 'open' ? 'Abierta' : 'Cerrada'}</p>
+      <p class="help" data-pot>${market.total} puntos apostados</p>
+      <div class="toolbar">${market.status === 'open' ? html`<button class="btn" data-act="bet-lock" data-id="${market.id}">Cerrar apuestas</button>` : ''}
+        <button class="btn btn-quiet" data-act="bet-cancel" data-id="${market.id}" data-confirm="Devolver las apuestas">Cancelar y devolver puntos</button>
+        ${link}</div>` : html`<div class="toolbar"><button class="btn" data-act="bet-open">Abrir apuestas</button>${link}</div>`}
+  </section>`;
+}
+
 function panelSorteo() {
   const { games, participants, settings, draw: d, draft } = state;
   const present = participants.filter((p) => p.present);
@@ -332,23 +363,23 @@ function panelSorteo() {
   const playersLanded = d?.players && now >= d.playersStartedAt + playersSettleMs(d);
 
   const opts = html`<option value="random" ${ui.gameSel === 'random' ? 'selected' : ''}>Al azar (${gamesLeft} sin jugar)</option>${games.map(
-    (g) => html`<option value="${g.id}" ${String(ui.gameSel) === String(g.id) ? 'selected' : ''}>${g.name} · ${g.type} · ${g.format === 'open' ? 'abierta' : modeText(g)}${g.played ? ' · ya salió' : ''}</option>`,
+    (g) => html`<option value="${g.id}" ${String(ui.gameSel) === String(g.id) ? 'selected' : ''}>${g.name} · ${activityTypeLabel(g.type)} · ${g.format === 'open' ? 'abierta' : modeText(g)}${g.played ? ' · ya salió' : ''}</option>`,
   )}`;
   const summary = activity
-    ? html`<ol class="dump activity-summary"><li class="row is-cursor" data-type="${activityTypeKey(activity.type)}"><span class="addr">${hex(activity.id)}</span><span class="what"><b>${activity.name}</b><small><span class="activity-kind" data-type="${activityTypeKey(activity.type)}">${activityTypeLabel(activity.type)}</span> · ${activity.format === 'open' ? 'participación abierta' : modeText(activity)} · ${activity.pointsByPlace?.join(', ') ?? activity.points} puntos por puesto</small>${activity.desc ? html`<small>${activity.desc}</small>` : ''}</span><span class="tag">${draft ? 'borrador privado' : d?.phase === 'game' ? gameLanded ? 'salió' : 'girando' : d?.phase === 'published' ? 'publicada' : d?.phase === 'result' ? 'resultado' : 'en curso'}</span></li></ol>`
+    ? html`<ol class="dump activity-summary"><li class="row is-cursor" data-type="${activityTypeKey(activity.type)}"><span class="addr">${hex(activity.id)}</span><span class="what"><b>${activity.name}</b><small><span class="activity-kind" data-type="${activityTypeKey(activity.type)}">${activityTypeLabel(activity.type)}</span> · ${activity.format === 'open' ? 'participación abierta' : modeText(activity)} · 100, 50 y 25 puntos por los tres primeros puestos</small>${activity.desc ? html`<small>${activity.desc}</small>` : ''}</span><span class="tag">${draft ? 'borrador privado' : d?.phase === 'game' ? gameLanded ? 'salió' : 'girando' : d?.phase === 'published' ? 'publicada' : d?.phase === 'result' ? 'resultado' : 'en curso'}</span></li></ol>`
     : '';
 
   const placeLimit = d ? placementLimit(d) : 1;
   const placeCount = Math.max(1, Math.min(placeLimit, activity?.pointsByPlace?.length ?? 1));
   const candidates = d?.game.format === 'draw'
     ? d.players ?? []
-    : present.filter((p) => p.present);
+    : present.filter((p) => !d?.openParticipantIds || d.openParticipantIds.includes(p.id));
   const placementFields = d
     ? Array.from({ length: placeCount }, (_, i) => placementField(d, candidates, i + 1))
     : [];
 
   const participantList = d?.game.format === 'open'
-    ? html`<div class="section"><h3>Participantes</h3><div class="choices">${present.map((p) => html`<label class="check"><input type="checkbox" data-open-participant="${p.id}" checked>${p.name}</label>`)}</div></div>`
+    ? html`<div class="section"><h3>Participantes</h3><div class="choices">${candidates.map((p) => html`<label class="check"><input type="checkbox" data-open-participant="${p.id}" checked>${p.name}</label>`)}</div></div>`
     : '';
   const winnerSummary = d?.result
     ? html`<ol class="dump">${d.result.placements.map((p) => html`<li class="row"><span class="addr">${p.place}.º</span><span class="what"><b>${p.team === null ? p.participantIds.map((id) => participants.find((person) => person.id === id)?.name).filter(Boolean).join(', ') : `Equipo ${teamLetter(p.team)}`}</b></span><span class="tag">+${d.result.pointsByPlace[p.place - 1] ?? 0}</span></li>`)}</ol><p class="help">${d.result.participationPoints ? `+${d.result.participationPoints} por participación.` : ''} Se actualizaron los puntajes del Leaderboard.</p>`
@@ -362,12 +393,11 @@ function panelSorteo() {
         <select data-pick="game" aria-label="Actividad a preparar">${opts}</select>
         <button class="btn btn-primary" data-act="draw-prepare" ${draft || (d && d.phase !== 'result') ? 'disabled' : ''}>Preparar en privado</button>
       </div>
-      ${selected ? html`<div class="prepare-options" data-format="${selected.format}">
+      ${selected ? html`<div class="prepare-options" data-format="${selected.format}" data-mode="${selected.mode}">
         <label class="field"><span>Participación</span><select data-prepare="format"><option value="draw" ${selected.format !== 'open' ? 'selected' : ''}>Sortear jugadores</option><option value="open" ${selected.format === 'open' ? 'selected' : ''}>Abierta</option></select></label>
         <label class="field"><span>Formato</span><select data-prepare="mode"><option value="ffa" ${selected.mode !== 'teams' ? 'selected' : ''}>Individual</option><option value="teams" ${selected.mode === 'teams' ? 'selected' : ''}>Equipos</option></select></label>
-        <label class="field"><span>Jugadores</span><input type="number" data-prepare="players" min="1" max="16" value="${selected.players}"></label>
-        <label class="field"><span>Equipos</span><input type="number" data-prepare="teams" min="2" max="8" value="${selected.teams}"></label>
-        <label class="field"><span>Por equipo</span><input type="number" data-prepare="perTeam" min="1" max="8" value="${selected.perTeam}"></label>
+        <label class="field prepare-teams"><span>Equipos</span><input type="number" data-prepare="teams" min="2" max="8" value="${selected.teams}"></label>
+        <label class="field prepare-teams"><span>Por equipo</span><input type="number" data-prepare="perTeam" min="1" max="8" value="${selected.perTeam}"></label>
       </div>` : ''}
       ${draft ? html`<p class="notice-inline">Preparado: ${activity.name}. La sala sigue viendo ${SCENE_LABEL[state.scene]}.</p><p id="transmit-help" class="help">Para transmitirlo, pulsa dos veces Actividades / Sorteo en “Mostrar en pantalla”.</p><button class="btn btn-quiet" data-act="draw-cancel">Descartar borrador</button>` : ''}
       ${summary}
@@ -376,19 +406,20 @@ function panelSorteo() {
       <h3>${d.game.format === 'open' ? 'Actividad publicada' : 'Participación y resultado'}</h3>
       ${d.game.format === 'open'
         ? d.phase === 'game'
-          ? html`<p class="help">La actividad está preparada, pero todavía no se muestra en la sala.</p><button class="btn btn-primary" data-act="draw-publish">Publicar actividad</button>`
+          ? html`<p class="help">Marca quiénes participarán y publica las instrucciones.</p><details class="section"><summary>Participantes de la actividad</summary><div class="choices">${present.map((p) => html`<label class="check"><input type="checkbox" data-open-roster="${p.id}" checked>${p.name}</label>`)}</div></details><button class="btn btn-primary" data-act="draw-publish">Publicar actividad</button>`
           : html`<p class="help">La actividad ya está publicada en la sala. Marca quiénes participaron y registra sus puestos al cerrar.</p>`
         : d.phase === 'game'
           ? html`<p class="help">${gameLanded ? 'La actividad ya salió en la sala.' : 'La ruleta de actividad sigue girando.'}</p><button class="btn btn-primary" data-act="draw-players" ${gameLanded ? '' : 'disabled'}>Sortear y transmitir jugadores</button>`
           : html`${d.phase === 'players' ? html`<div class="toolbar">
               <button class="btn" data-act="draw-players" ${playersLanded ? '' : 'disabled'}>Sortear jugadores de nuevo</button>
               <select data-pick="fightStyle" aria-label="Estilo de lucha" ${playersLanded ? '' : 'disabled'}>
-                <option value="random" ${ui.fightSel === 'random' ? 'selected' : ''}>Lucha: al azar</option>
+                <option value="random" ${ui.fightSel === 'random' ? 'selected' : ''}>Lucha según la actividad</option>
                 ${FIGHT_STYLE_KEYS.map((k) => html`<option value="${k}" ${ui.fightSel === k ? 'selected' : ''}>${FIGHT_STYLES[k]}</option>`)}
               </select>
               <button class="btn btn-primary" data-act="draw-confirm" ${playersLanded ? '' : 'disabled'}>Confirmar participantes e iniciar lucha</button>
             </div>` : d.phase === 'fighting' ? html`<p class="notice-inline">Participantes confirmados · ${FIGHT_STYLES[d.fightStyle] ?? 'Lucha en pantalla'}.</p>` : ''}
-            <ol class="dump">${(d.players ?? []).map((p) => html`<li class="row has-ops"><span class="addr">${hex(p.participantId)}</span><span class="what"><b>${p.name}</b></span><span class="tag">${d.game.mode === 'teams' ? `Equipo ${teamLetter(p.team)}` : ''}</span>${d.phase === 'players' ? html`<span class="ops"><button class="btn btn-sm" type="button" data-act="draw-reroll-player" data-slot="${p.slot}" ${playersLanded ? '' : 'disabled'}>Re-sortear</button></span>` : ''}</li>`)}</ol>`}
+            <ol class="dump">${(d.players ?? []).map((p) => html`<li class="row has-ops"><span class="addr">${hex(p.participantId)}</span><span class="what"><b>${p.name}</b></span><span class="tag">${d.game.mode === 'teams' ? `Equipo ${teamLetter(p.team)}` : ''}</span>${d.phase === 'players' ? html`<span class="ops"><button class="btn btn-sm" type="button" data-act="draw-reroll-player" data-slot="${p.slot}" ${playersLanded ? '' : 'disabled'}>Volver a sortear</button></span>` : ''}</li>`)}</ol>`}
+      ${marketControls()}
       ${d.phase === 'result' ? winnerSummary : d.game.format === 'open' && d.phase === 'game' ? '' : html`<form data-form="close" class="section" data-max-places="${placeLimit}">
         ${participantList}
         <h3>Registrar puestos y puntajes</h3>
@@ -397,9 +428,8 @@ function panelSorteo() {
           <button class="btn btn-sm" type="button" data-act="place-add" ${placeCount >= placeLimit ? 'hidden' : ''}>Agregar puesto</button>
           <button class="btn btn-sm btn-quiet" type="button" data-act="place-remove" ${placeCount <= 1 ? 'hidden' : ''}>Quitar último puesto</button>
         </div>
-        <label class="field"><span>Puntos por puesto (1.º a 5.º, separados por coma)</span><input type="text" data-points-by-place value="${(d.game.pointsByPlace ?? [d.game.points]).join(',')}" aria-label="Puntos por puesto"></label>
-        <label class="field"><span>Puntos por participación</span><input type="number" data-participation-points min="0" max="100" value="${d.game.participationPoints ?? 0}"></label>
-        <button class="btn btn-primary" type="submit" ${d.phase === 'game' || (d.game.format === 'draw' && !d.players) || (d.players && !playersLanded) ? 'disabled' : ''}>Cerrar y sumar</button>
+        <p class="help">1.º +100 · 2.º +50 · 3.º +25 · 4.º en adelante +0 puntos por persona.</p>
+        <button class="btn btn-primary" type="submit" ${d.phase === 'game' || (d.game.format === 'draw' && !d.players) || (d.players && !playersLanded) ? 'disabled' : ''}>Terminar actividad y dar puntos</button>
       </form>`}
       ${d.phase === 'result' ? html`<div class="toolbar"><button class="btn" data-act="draw-undo-close">Deshacer cierre</button><button class="btn btn-primary" data-act="draw-redraw">Sortear otra</button></div>` : ''}
       ${d.phase !== 'result' ? html`<div class="toolbar"><button class="btn" data-act="draw-redraw">Sortear otra</button><button class="btn btn-quiet" data-act="draw-cancel">Cancelar actividad</button></div>` : ''}
@@ -469,17 +499,70 @@ function panelLeaderboard() {
 const prizeRow = (p = {}) => html`<div class="erow erow--prize" ${p.id ? `data-id="${p.id}"` : ''}>
   <label class="field"><span>Categoría</span><input type="text" name="title" value="${p.title ?? ''}" maxlength="60" placeholder="Por definir"></label>
   <label class="field"><span>Ganador</span><input type="text" name="winner" value="${p.winner ?? ''}" maxlength="60" placeholder="Nombre"></label>
-  ${p.id ? html`<button class="btn btn-sm" type="button" data-act="prize-reveal" data-id="${p.id}" data-revealed="${p.revealed ? 0 : 1}">${p.revealed ? 'Ocultar en pantalla' : 'Revelar en pantalla'}</button>` : html`<span></span>`}
+  <label class="field"><span>Segundo puesto</span><input type="text" name="runnerUp" value="${p.runnerUp ?? ''}" maxlength="60" placeholder="Nombre"></label>
   <button class="btn btn-sm btn-quiet" type="button" data-act="row-remove">Quitar</button>
 </div>`;
 
+function prizeSelection() {
+  const current = state.prizes.find((p) => p.id === state.selectedPrizeId);
+  if (!current) return html`<button class="btn btn-primary" type="button" disabled>Revelar en pantalla</button>`;
+  const photo = (position, title, key) => html`<label class="field prize-photo">
+    <span>${title}</span>
+    ${key ? html`<img class="prize-photo__thumb" src="${prizeImageUrl(key)}" alt="">` : ''}
+    <input type="file" accept="image/png,image/jpeg,image/webp" data-photo="${position}" data-id="${current.id}">
+  </label>`;
+  return html`<div class="toolbar"><strong>${current.title}</strong>
+    <button class="btn btn-primary" type="button" data-act="prize-reveal" data-id="${current.id}" data-revealed="${current.revealed ? 0 : 1}" ${!current.winner && !current.revealed ? 'disabled' : ''}>${current.revealed ? 'Ocultar en pantalla' : 'Revelar en pantalla'}</button>
+  </div><div class="prize-photos">
+    ${photo('winner', 'Foto del ganador', current.winnerImage)}
+    ${photo('runnerUp', 'Foto del segundo puesto', current.runnerUpImage)}
+  </div><p class="help">PNG, JPG o WebP, hasta 8 MB por foto.</p>`;
+}
+
+async function photoResponse(response) {
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body) throw new Error(body?.error ?? 'No se pudo guardar la foto.');
+  return body;
+}
+
+async function postPhoto(path, data) {
+  return photoResponse(await fetch(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  }));
+}
+
+async function uploadPrizePhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  input.disabled = true;
+  try {
+    const path = `/control/premios/${input.dataset.id}/foto/${input.dataset.photo}`;
+    if (document.documentElement.dataset.transporte === 'http') {
+      const { url, key } = await postPhoto(path + '/preparar', { type: file.type, size: file.size });
+      const stored = await fetch(url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+      if (!stored.ok) throw new Error('No se pudo subir la foto a Supabase.');
+      await postPhoto(path + '/confirmar', { key });
+    } else {
+      const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
+      await photoResponse(response);
+    }
+    say('Foto guardada.');
+  } catch (error) {
+    say(error.message, true);
+  } finally {
+    input.disabled = false;
+    input.value = '';
+  }
+}
+
 function panelPremios() {
   return html`${head('Premios Sistemas', 'premios')}
-    <p class="help" style="margin:0;max-width:40rem">Selecciona una carta para mostrar el enfrentamiento en pantalla. El formulario conserva la edición de categorías y ganadores, y el botón de revelar.</p>
+    <p class="help">Selecciona una categoría para mostrar una foto. Pulsa «Revelar en pantalla» para anunciar al ganador.</p>
+    <div id="prize-current">${prizeSelection()}</div>
     <section class="section prize-menu" aria-labelledby="prize-categories-heading">
       <h3 id="prize-categories-heading">Categorías</h3>
       <ul class="prize-grid">${state.prizes.map((p) => html`<li><button class="prize-card" type="button" data-act="prize-select" data-id="${p.id}" aria-pressed="${state.selectedPrizeId === p.id ? 'true' : 'false'}" aria-label="Mostrar ${p.title} en pantalla">
-        <div class="prize-card__image" aria-hidden="true"></div>
+        <div class="prize-card__image" aria-hidden="true">${p.winnerImage || p.runnerUpImage ? html`<img src="${prizeImageUrl(p.winnerImage || p.runnerUpImage)}" alt="" loading="lazy">` : ''}</div>
         <h4>${p.title}</h4>
       </button></li>`)}</ul>
     </section>
@@ -521,8 +604,6 @@ const gameRow = (g = { type: 'juego', icon: 'joystick', format: 'draw', mode: 'f
   <label class="field only-draw only-ffa"><span>Jugadores</span><input type="number" name="players" min="1" max="16" value="${g.players ?? 4}"></label>
   <label class="field only-draw only-teams"><span>Equipos</span><input type="number" name="teams" min="2" max="8" value="${g.teams ?? 2}"></label>
   <label class="field only-draw only-teams"><span>Por equipo</span><input type="number" name="perTeam" min="1" max="8" value="${g.perTeam ?? 2}"></label>
-  <label class="field"><span>Puntos por puesto (coma)</span><input type="text" name="pointsByPlace" value="${(g.pointsByPlace ?? [g.points ?? 1]).join(',')}" aria-label="Puntos por puesto, separados por coma"></label>
-  <label class="field"><span>Participación</span><input type="number" name="participationPoints" min="0" max="100" value="${g.participationPoints ?? 0}"></label>
   <label class="field"><span>Duración (minutos)</span><input type="number" name="durationMin" min="0" max="1440" value="${g.durationMin ?? 0}"></label>
   <label class="field"><span>Materiales</span><input type="text" name="materials" value="${g.materials ?? ''}" maxlength="240"></label>
   <button class="btn btn-sm btn-quiet" type="button" data-act="row-remove">Quitar</button>
@@ -534,15 +615,11 @@ function panelDatos() {
   return html`${head('Datos')}
     <section class="section">
       <h3>Participantes (${participants.length})</h3>
-      <form class="stack" data-form="people" style="max-width:40rem">
-        <label>Pega los nombres, uno por línea<textarea name="text" placeholder="Lucía Quispe&#10;Mateo Rojas" spellcheck="false"></textarea></label>
-        <div class="choices">
-          <label class="check"><input type="radio" name="mode" value="replace" ${state.meta.sample ? 'checked' : ''}>Reemplazar la lista (borra puntos)</label>
-          <label class="check"><input type="radio" name="mode" value="append" ${state.meta.sample ? '' : 'checked'}>Agregar a la lista</label>
-        </div>
-        <div class="actions"><button class="btn btn-primary" type="submit">Importar</button></div>
-      </form>
-      <ol class="dump">${participants.map((p) => html`<li class="row has-ops ${p.present ? '' : 'is-dim'}"><span class="addr">${hex(p.id)}</span><span class="what"><b>${p.name}</b></span><label class="check"><input type="checkbox" data-present="${p.id}" ${p.present ? 'checked' : ''}>Presente</label><span class="ops"><button class="btn btn-sm btn-quiet" data-act="person-remove" data-id="${p.id}" data-confirm="Quitar" aria-label="Quitar a ${p.name}">Quitar</button></span></li>`)}</ol>
+      <p class="help">Los participantes aparecen al iniciar sesión con Google y registrar su nombre en /jugador.</p>
+      ${participants.length ? html`<ol class="dump">${participants.map((p) => html`<li class="row ${p.present ? '' : 'is-dim'}">
+        <span class="addr">${hex(p.id)}</span><span class="what"><b>${p.name}</b>${p.email ? html`<small>${p.email}</small>` : ''}</span>
+        <label class="check"><input type="checkbox" data-present="${p.id}" ${p.present ? 'checked' : ''}>Presente</label>
+      </li>`)}</ol>` : html`<p class="empty">Todavía no hay participantes.</p>`}
       <div class="actions"><button class="btn" data-act="reset-played" ${participants.some((p) => p.played) ? '' : 'disabled'}>Marcar a todos como no jugados</button></div>
     </section>
     <section class="section">
@@ -603,11 +680,6 @@ async function submitForm(form) {
     const rows = $$('.erow', form);
     const games = [];
     for (const r of rows) {
-      const pointsByPlace = val(r, 'pointsByPlace').split(',').map((v) => Number(v.trim()));
-      if (!pointsByPlace.length || pointsByPlace.length > 5 || pointsByPlace.some((n) => !Number.isInteger(n) || n < 0 || n > 100)) {
-        say(`Puntos por puesto no válidos en "${val(r, 'name')}". Usa entre 1 y 5 enteros de 0 a 100, separados por coma.`, true);
-        return;
-      }
       games.push({
         id: rowId(r),
         name: val(r, 'name'),
@@ -619,8 +691,6 @@ async function submitForm(form) {
         players: Number(val(r, 'players')),
         teams: Number(val(r, 'teams')),
         perTeam: Number(val(r, 'perTeam')),
-        pointsByPlace,
-        participationPoints: Number(val(r, 'participationPoints')),
         durationMin: Number(val(r, 'durationMin')),
         materials: val(r, 'materials'),
       });
@@ -637,24 +707,13 @@ async function submitForm(form) {
       if (select.value !== '') placements.push({ place: Number(select.dataset.placeTeam), team: Number(select.value) });
     });
     const participantIds = $$('[data-open-participant]:checked', form).map((input) => Number(input.dataset.openParticipant));
-    const pointsByPlace = $('[data-points-by-place]', form).value.split(',').map((v) => Number(v.trim()));
-    if (!pointsByPlace.length || pointsByPlace.length > 5 || pointsByPlace.some((n) => !Number.isInteger(n) || n < 0 || n > 100)) {
-      say('Puntos por puesto no válidos. Usa entre 1 y 5 enteros de 0 a 100, separados por coma.', true);
-      return;
-    }
     ok = await run('draw.close', {
       placements,
       participantIds: d.game.format === 'open' ? participantIds : undefined,
-      pointsByPlace,
-      participationPoints: Number($('[data-participation-points]', form).value),
     }, 'Actividad cerrada y puntos sumados.');
   } else if (kind === 'prizes') {
-    const items = $$('.erow', form).map((r) => ({ id: rowId(r), title: val(r, 'title'), winner: val(r, 'winner') }));
+    const items = $$('.erow', form).map((r) => ({ id: rowId(r), title: val(r, 'title'), winner: val(r, 'winner'), runnerUp: val(r, 'runnerUp') }));
     ok = await run('prizes.set', { items }, 'Premios guardados.');
-  } else if (kind === 'people') {
-    const mode = form.elements.mode.value;
-    ok = await run('participants.import', { text: form.elements.text.value, mode }, mode === 'replace' ? 'Lista reemplazada.' : 'Nombres agregados.');
-    if (ok) form.elements.text.value = '';
   }
   if (ok) {
     ui.dirty = false;
@@ -695,6 +754,9 @@ document.addEventListener('click', async (e) => {
   if (!confirmed(b)) return;
   const id = Number(b.dataset.id);
   switch (act) {
+    case 'bet-open': return void (await run('bets.open', { kind: 'game' }, 'Apuesta abierta.'));
+    case 'bet-lock': return void (await run('bets.lock', { id }, 'Apuesta cerrada.'));
+    case 'bet-cancel': return void (await run('bets.cancel', { id }, 'Apuesta cancelada. Se devolvieron los puntos.'));
     case 'tab': return selectTab(b.dataset.tab);
     case 'scene': return void (await requestScene(b.dataset.scene));
     case 'clear-start': return void (await run('event.set', { startsAt: null }, 'Hora de inicio quitada.'));
@@ -738,16 +800,15 @@ document.addEventListener('click', async (e) => {
       return void (await run('draw.game', { gameId: sel }, 'Sorteando juego en la sala.'));
     }
     case 'draw-players': return void (await run('draw.players', {}, 'Sorteando jugadores en la sala.'));
-    case 'draw-reroll-player': return void (await run('draw.rerollPlayer', { slot: Number(b.dataset.slot) }, 'Participante re-sorteado.'));
+    case 'draw-reroll-player': return void (await run('draw.rerollPlayer', { slot: Number(b.dataset.slot) }, 'Cupo sorteado de nuevo.'));
     case 'draw-confirm': return void (await run('draw.confirm', { style: ui.fightSel === 'random' ? undefined : ui.fightSel }, 'Participantes confirmados. Lucha en pantalla.'));
-    case 'draw-publish': return void (await run('draw.publish', {}, 'Actividad publicada en la sala.'));
+    case 'draw-publish': {
+      const participantIds = $$('[data-open-roster]:checked', panel).map((input) => Number(input.dataset.openRoster));
+      return void (await run('draw.publish', { participantIds }, 'Actividad publicada en la sala.'));
+    }
     case 'place-add': {
       const form = b.closest('form[data-form="close"]');
       const count = $$('[data-place-row]', form).length;
-      const points = $('[data-points-by-place]', form);
-      const values = points.value.trim() ? points.value.split(',').map((value) => value.trim()) : [];
-      while (values.length < count + 1) values.push('0');
-      points.value = values.slice(0, count + 1).join(',');
       syncPlacementFields(form, count + 1);
       return;
     }
@@ -755,10 +816,6 @@ document.addEventListener('click', async (e) => {
       const form = b.closest('form[data-form="close"]');
       const count = $$('[data-place-row]', form).length;
       if (count <= 1) return;
-      const points = $('[data-points-by-place]', form);
-      const values = points.value.trim() ? points.value.split(',').map((value) => value.trim()) : [];
-      while (values.length < count - 1) values.push('0');
-      points.value = values.slice(0, count - 1).join(',');
       syncPlacementFields(form, count - 1);
       return;
     }
@@ -790,8 +847,7 @@ document.addEventListener('click', async (e) => {
     case 'reset-points': return void (await run('leaderboard.reset', {}, 'Puntajes reiniciados.'));
     case 'reset-played': return void (await run('participants.resetPlayed', {}, 'Participantes marcados como no jugados.'));
     case 'reset-games': return void (await run('games.resetPlayed', {}, 'Juegos marcados como no jugados.'));
-    case 'person-remove': return void (await run('participants.remove', { id }, 'Participante quitado.'));
-    case 'prize-select': return void (await run('prizes.select', { id }, 'Enfrentamiento de premios en pantalla.'));
+    case 'prize-select': return void (await run('prizes.select', { id }, 'Categoría en pantalla.'));
     case 'prize-reveal': return void (await run('prizes.reveal', { id, revealed: b.dataset.revealed === '1' }, b.dataset.revealed === '1' ? 'Premio revelado en pantalla.' : 'Premio oculto.'));
     case 'row-remove': b.closest('.erow').remove(); ui.dirty = true; return;
     case 'it-add': return addRow('itinerary', itRow());
@@ -818,13 +874,14 @@ document.addEventListener('input', (e) => {
     f?.focus();
     f?.setSelectionRange(pos, pos);
   }
-  else if (e.target.matches('[data-points-by-place]')) {
-    syncPlacementFields(e.target.closest('form[data-form="close"]'), e.target.value.split(',').length);
-  }
 });
 
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.matches('[data-photo]')) {
+    uploadPrizePhoto(t);
+    return;
+  }
   if (t.matches('[data-pick="game"]')) {
     ui.gameSel = t.value;
     renderPanel();
@@ -846,6 +903,7 @@ document.addEventListener('change', (e) => {
     t.closest('.erow').dataset.format = t.value;
     t.closest('.prepare-options')?.setAttribute('data-format', t.value);
   } else if (t.matches('[data-prepare="format"]')) t.closest('.prepare-options').dataset.format = t.value;
+  else if (t.matches('[data-prepare="mode"]')) t.closest('.prepare-options').dataset.mode = t.value;
 });
 
 // Teclas 1 a 5 cambian la escena si no se está escribiendo.

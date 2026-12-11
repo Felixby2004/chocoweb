@@ -5,12 +5,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store, CmdError } from '../server/store.js';
 
-const fresh = () => new Store({ rng: (n) => 0 });
+import { fixtureStore } from './fixtures.js';
 
-test('arranca con datos de ejemplo marcados como tales', () => {
-  const s = fresh();
-  assert.equal(s.state.meta.sample, true);
-  assert.ok(s.state.participants.length >= 20);
+const fresh = () => fixtureStore({ rng: (n) => 0 });
+
+test('el estado inicial conserva el catálogo y empieza sin inscripciones ni horario de prueba', () => {
+  const s = new Store();
+  assert.equal(s.state.meta.sample, false);
+  assert.equal(s.state.participants.length, 0);
+  assert.equal(s.state.itinerary.items.length, 0);
+  assert.equal(s.state.event.startsAt, null);
   assert.equal(s.state.scene, 'contador');
 });
 
@@ -23,7 +27,7 @@ test('el estado inicial incluye 37 categorías de Premios Sistemas', () => {
 
 test('seleccionar una carta abre su enfrentamiento y guardar conserva el segundo puesto', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
-  const s = new Store({ dir, rng: (n) => 0 });
+  const s = fixtureStore({ dir, rng: (n) => 0 });
   const prize = s.state.prizes[0];
 
   s.apply('prizes.select', { id: prize.id });
@@ -35,7 +39,7 @@ test('seleccionar una carta abre su enfrentamiento y guardar conserva el segundo
   assert.equal(s.state.prizes[0].runnerUp, prize.runnerUp);
   s.flush();
 
-  const reloaded = new Store({ dir });
+  const reloaded = fixtureStore({ dir });
   assert.equal(reloaded.state.selectedPrizeId, prize.id);
   assert.equal(reloaded.state.selectedPrizeWinnerSide, 'left');
   assert.equal(reloaded.state.prizes[0].runnerUp, prize.runnerUp);
@@ -44,7 +48,7 @@ test('seleccionar una carta abre su enfrentamiento y guardar conserva el segundo
 test('el lado del ganador se sortea, se conserva al repetir la carta y cambia al elegir otra', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
   let draws = 0;
-  const s = new Store({
+  const s = fixtureStore({
     dir,
     rng: (max) => {
       assert.equal(max, 2);
@@ -58,16 +62,20 @@ test('el lado del ganador se sortea, se conserva al repetir la carta y cambia al
   s.apply('prizes.select', { id: first.id });
   assert.equal(s.state.selectedPrizeWinnerSide, 'left');
   assert.equal(draws, 1);
-  assert.equal(s.view().selectedPrizeWinnerSide, 'left');
+  assert.equal(s.view().selectedPrizeWinnerSide, undefined);
+  const publicFirst = s.view().prizes.find((p) => p.id === first.id);
+  assert.equal(publicFirst.winner, undefined);
+  assert.equal(publicFirst.display.name, undefined);
+  assert.equal(publicFirst.display.revealed, false);
   assert.equal(s.view({ control: true }).selectedPrizeWinnerSide, 'left');
 
   s.apply('prizes.select', { id: second.id });
   assert.equal(s.state.selectedPrizeWinnerSide, 'right');
-  assert.equal(s.view().selectedPrizeWinnerSide, 'right');
+  assert.equal(s.view().prizes.find((p) => p.id === second.id).display.name, undefined);
   assert.equal(s.view({ control: true }).selectedPrizeWinnerSide, 'right');
   s.flush();
 
-  const reloaded = new Store({ dir, rng: () => 0 });
+  const reloaded = fixtureStore({ dir, rng: () => 0 });
   assert.equal(reloaded.state.selectedPrizeWinnerSide, 'right');
   reloaded.apply('prizes.select', { id: second.id });
   assert.equal(reloaded.state.selectedPrizeWinnerSide, 'right');
@@ -76,28 +84,30 @@ test('el lado del ganador se sortea, se conserva al repetir la carta y cambia al
 test('migra estados de ejemplo anteriores con premios vacíos', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
   const old = fresh();
+  old.state.meta.sample = true;
   old.state.v = 1;
   old.state.prizes = [];
   old.flush();
 
-  const migrated = new Store({ dir });
+  const migrated = fixtureStore({ dir });
   assert.equal(migrated.state.prizes.length, 37);
   assert.equal(migrated.state.prizes[0].title, 'AL PAVO/A DEL AÑO');
 
   migrated.apply('prizes.set', { items: [] });
   migrated.flush();
-  assert.equal(new Store({ dir }).state.prizes.length, 0);
+  assert.equal(fixtureStore({ dir }).state.prizes.length, 0);
 });
 
 test('migra categorías guardadas en v2 con los resultados iniciales', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
   const old = fresh();
+  old.state.meta.sample = true;
   old.state.v = 2;
   old.state.prizes = old.state.prizes.map(({ title }) => ({ title, winner: '', revealed: false }));
   old.state.nextId = 1000;
   old.flush();
 
-  const migrated = new Store({ dir });
+  const migrated = fixtureStore({ dir });
   assert.equal(migrated.state.v, 4);
   assert.equal(migrated.state.prizes[0].winner, 'Quezada Rodríguez, Roberto Enrique');
   assert.equal(migrated.state.prizes[0].runnerUp, 'Villa Valdiviezo, Favian Enrique');
@@ -106,16 +116,16 @@ test('migra categorías guardadas en v2 con los resultados iniciales', () => {
 
 test('migra la categoría seleccionada de v3 y persiste el lado sorteado', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
-  const old = new Store({ dir, rng: () => 0 });
+  const old = fixtureStore({ dir, rng: () => 0 });
   old.state.v = 3;
   old.state.selectedPrizeId = old.state.prizes[0].id;
   old.flush();
 
-  const migrated = new Store({ dir, rng: () => 1 });
+  const migrated = fixtureStore({ dir, rng: () => 1 });
   assert.equal(migrated.state.v, 4);
   assert.equal(migrated.state.selectedPrizeWinnerSide, 'right');
 
-  const reloaded = new Store({ dir, rng: () => 0 });
+  const reloaded = fixtureStore({ dir, rng: () => 0 });
   assert.equal(reloaded.state.selectedPrizeWinnerSide, 'right');
 });
 
@@ -171,13 +181,10 @@ test('exige juego y rechaza si no alcanzan los presentes', () => {
   assert.throws(() => s.apply('draw.players'), /Primero sortea un juego/);
 });
 
-test('importar participantes limpia viñetas y duplicados', () => {
-  const s = fresh();
-  s.apply('participants.import', { mode: 'replace', text: '1. Ana Pérez\n- Luis Gómez\n\nana pérez\n  María  ' });
-  assert.deepEqual(s.state.participants.map((p) => p.name), ['Ana Pérez', 'Luis Gómez', 'María']);
-  s.apply('participants.import', { mode: 'append', text: 'Luis Gómez\nZoe' });
-  assert.deepEqual(s.state.participants.map((p) => p.name), ['Ana Pérez', 'Luis Gómez', 'María', 'Zoe']);
-  assert.equal(s.state.meta.sample, false);
+test('el panel no puede importar participantes fuera de Google', () => {
+  const s = new Store();
+  assert.throws(() => s.apply('participants.import', { mode: 'replace', text: 'Ana Pérez' }), /Comando desconocido/);
+  assert.equal(s.state.participants.length, 0);
 });
 
 test('el itinerario valida horas y conserva la actividad actual al reordenar', () => {
@@ -235,7 +242,7 @@ test('transmitir sin borrador solo cambia la escena y cancelar un borrador no la
   assert.equal(s.state.draft, null);
 });
 
-test('cierre por puestos registra participación y deshacer revierte el cierre completo', () => {
+test('el cierre da puntos fijos y deshacer recupera las marcas anteriores', () => {
   const s = fresh();
   s.apply('games.set', {
     games: [{ id: 1, name: 'Reto', format: 'draw', mode: 'ffa', players: 4, pointsByPlace: [10, 5, 2], participationPoints: 1 }],
@@ -244,14 +251,16 @@ test('cierre por puestos registra participación y deshacer revierte el cierre c
   s.apply('scene.set', { scene: 'sorteo' });
   s.apply('draw.players');
   const ids = s.state.draw.players.map((p) => p.participantId);
+  s.apply('draw.confirm');
+  s.state.participants.find((p) => p.id === ids[0]).played = true;
   s.apply('draw.close', {
     placements: [{ place: 1, participantIds: [ids[0]] }, { place: 2, participantIds: [ids[1]] }],
   });
-  assert.equal(s.state.participants.find((p) => p.id === ids[0]).points, 11);
-  assert.equal(s.state.participants.find((p) => p.id === ids[1]).points, 6);
-  assert.equal(s.state.participants.find((p) => p.id === ids[2]).points, 1);
+  assert.equal(s.state.participants.find((p) => p.id === ids[0]).points, 100);
+  assert.equal(s.state.participants.find((p) => p.id === ids[1]).points, 50);
+  assert.equal(s.state.participants.find((p) => p.id === ids[2]).points, 0);
   const { closeId } = s.state.draw.result;
-  assert.ok(s.state.log.length > 2);
+  assert.equal(s.state.log.length, 2);
   assert.ok(s.state.log.every((entry) => entry.closeId === closeId));
   assert.equal(s.state.draw.phase, 'result');
 
@@ -259,9 +268,11 @@ test('cierre por puestos registra participación y deshacer revierte el cierre c
   assert.equal(s.state.participants.find((p) => p.id === ids[0]).points, 0);
   assert.equal(s.state.participants.find((p) => p.id === ids[1]).points, 0);
   assert.equal(s.state.participants.find((p) => p.id === ids[2]).points, 0);
-  assert.equal(s.state.draw.phase, 'players');
+  assert.equal(s.state.draw.phase, 'fighting');
   assert.equal(s.state.draw.winner, null);
-  assert.equal(s.state.games[0].played, true);
+  assert.equal(s.state.games[0].played, false);
+  assert.equal(s.state.participants.find((p) => p.id === ids[0]).played, true);
+  assert.equal(s.state.participants.find((p) => p.id === ids[1]).played, false);
 });
 
 test('una actividad abierta espera publicación explícita y registra solo participantes elegidos', () => {
@@ -286,9 +297,9 @@ test('una actividad abierta espera publicación explícita y registra solo parti
       { place: 2, participantIds: [3] },
     ],
   });
-  assert.equal(s.state.participants[0].points, 12);
-  assert.equal(s.state.participants[1].points, 12);
-  assert.equal(s.state.participants[2].points, 7);
+  assert.equal(s.state.participants[0].points, 100);
+  assert.equal(s.state.participants[1].points, 100);
+  assert.equal(s.state.participants[2].points, 50);
   assert.equal(s.state.participants[3].points, 0);
 });
 
@@ -305,10 +316,10 @@ test('los ajustes manuales requieren motivo y quedan identificados en el histori
 
 test('los juegos antiguos se normalizan a actividades compatibles', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chocoweb-legacy-'));
-  const a = new Store({ dir, rng: () => 0 });
+  const a = fixtureStore({ dir, rng: () => 0 });
   a.state.games = [{ id: 1, name: 'Juego viejo', mode: 'ffa', players: 2, points: 7, played: false }];
   a.flush();
-  const b = new Store({ dir, rng: () => 0 });
+  const b = fixtureStore({ dir, rng: () => 0 });
   assert.equal(b.state.games[0].type, 'juego');
   assert.equal(b.state.games[0].format, 'draw');
   assert.deepEqual(b.state.games[0].pointsByPlace, [7]);
@@ -330,6 +341,7 @@ test('premios: no se revela uno sin ganador', () => {
   const s = fresh();
   s.apply('prizes.set', { items: [{ title: 'Mejor proyecto', winner: '' }] });
   const id = s.state.prizes[0].id;
+  s.apply('prizes.select', { id });
   assert.throws(() => s.apply('prizes.reveal', { id, revealed: true }), /sin ganador|no tiene ganador/);
   s.apply('prizes.set', { items: [{ id, title: 'Mejor proyecto', winner: 'Equipo X' }] });
   s.apply('prizes.reveal', { id, revealed: true });
@@ -346,11 +358,11 @@ test('la vista pública no incluye el historial ni contadores internos', () => {
 
 test('se guarda en disco y se recupera', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
-  const a = new Store({ dir });
+  const a = fixtureStore({ dir });
   a.apply('participants.points', { id: 2, delta: 7 });
   a.flush();
   assert.ok(JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8')).participants[1].points === 7);
-  const b = new Store({ dir });
+  const b = fixtureStore({ dir });
   assert.equal(b.state.participants[1].points, 7);
 });
 
@@ -424,18 +436,18 @@ test('las horas de la noche van como HH:MM y la de inicio antes que la de cierre
 
 test('un state.json de antes (sin tema) o con horas rotas vuelve a los valores de fábrica', () => {
   const dir = mkdtempSync(join(tmpdir(), 'choco-theme-'));
-  const a = new Store({ dir, rng: () => 0 });
+  const a = fixtureStore({ dir, rng: () => 0 });
   a.state.settings = { music: false, theme: 'verde', nightFrom: 'x', nightTo: '19:30' };
   a.apply('settings.set', { music: false });
   a.flush();
-  const b = new Store({ dir, rng: () => 0 });
+  const b = fixtureStore({ dir, rng: () => 0 });
   assert.equal(b.state.settings.theme, 'auto');
   assert.deepEqual([b.state.settings.nightFrom, b.state.settings.nightTo], ['17:30', '19:30']);
   assert.equal(b.state.settings.music, false, 'lo demás se conserva');
 });
 
 test('draw.players con tie: true guarda el desempate y el ganador ocupa el cupo', () => {
-  const s = new Store();
+  const s = fixtureStore();
   s.apply('draw.game', { gameId: 1 }); // 4 jugadores
   assert.equal(s.state.draw.tie, null);
   s.apply('draw.players', { tie: true, duel: 'vaqueros' });
@@ -444,7 +456,7 @@ test('draw.players con tie: true guarda el desempate y el ganador ocupa el cupo'
   assert.equal(players.length, 4);
   assert.equal(players[tie.slot].participantId, tie[tie.winner].participantId);
   // sortear otra vez sin pedir nada borra el desempate anterior (con rng en 0 no sale ninguno)
-  const s2 = new Store({ rng: () => 0 });
+  const s2 = fixtureStore({ rng: () => 0 });
   s2.apply('draw.game', { gameId: 1 });
   s2.apply('draw.players', { tie: true });
   assert.ok(s2.state.draw.tie);
@@ -453,7 +465,7 @@ test('draw.players con tie: true guarda el desempate y el ganador ocupa el cupo'
 });
 
 test('el desempate se puede apagar y el ganador del duelo es quien puntúa', () => {
-  const s = new Store({ rng: (n) => n - 1 }); // la tirada siempre da el máximo: con duels activo, siempre hay desempate
+  const s = fixtureStore({ rng: (n) => n - 1 }); // la tirada siempre da el máximo: con duels activo, siempre hay desempate
   s.apply('draw.game', { gameId: 1 });
   s.apply('draw.players');
   assert.ok(s.state.draw.tie, 'activo por defecto');

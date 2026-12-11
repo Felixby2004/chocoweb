@@ -29,6 +29,8 @@ export const SPIN = {
 
 export const MAX_SLOTS = 16;
 export const DEFAULT_POINTS_BY_PLACE = [100, 50, 25, 0];
+export const STARTING_POINTS = 1000;
+export const RESULT_TIMING = { impact: 780, victory: 4200, summary: 5800 };
 
 // Desempates. A veces dos candidatos se quedan con un solo cupo y lo deciden en un duelo a pantalla completa.
 // El servidor elige quién gana y qué duelo toca; /pantalla solo lo anima. `ms` es lo que dura el duelo entero
@@ -51,8 +53,31 @@ export const FIGHT_STYLES = {
   nieve: 'Guerra de nieve',
   relampago: 'Asalto relámpago',
   super: 'Choque titánico',
+  teclado: 'Mecanografía',
+  codigo: 'Código en acción',
+  dibujo: 'Dibujo a contrarreloj',
+  redes: 'Conexión de redes',
+  mimica: 'Mímica',
+  regalos: 'Torre de regalos',
+  trivia: 'Ronda de preguntas',
+  dados: 'Desafío de dados',
 };
 export const FIGHT_STYLE_KEYS = Object.keys(FIGHT_STYLES);
+const ACTIVITY_FIGHTS = {
+  keyboard: 'teclado', bug: 'codigo', terminal: 'codigo', brush: 'dibujo',
+  network: 'redes', mask: 'mimica', gift: 'regalos', bolt: 'relampago',
+  joystick: 'trivia', dice: 'dados',
+};
+export function activityFightStyle(game) {
+  const title = game?.name ?? '';
+  if (/espadas?|esgrima/i.test(title)) return 'espadas';
+  if (/magia|mágic|magos/i.test(title)) return 'magia';
+  if (/nieve/i.test(title)) return 'nieve';
+  if (/relámpago|rayos/i.test(title)) return 'relampago';
+  if (/tit[aá]n/i.test(title)) return 'super';
+  if (/atajos|mecanograf[ií]a/i.test(title)) return 'teclado';
+  return ACTIVITY_FIGHTS[game?.icon] ?? 'espadas';
+}
 export const DUEL = {
   lead: LEAD, // lo que se agrega al guion de cada duelo para el arranque dramático
   chance: 0.1, // probabilidad de que un sorteo de jugadores traiga un desempate
@@ -70,16 +95,17 @@ export function playersSpinMs(count) {
 
 // Desde que empieza el sorteo de jugadores hasta que todo queda quieto: giros, y si hay empate, el duelo y el giro final.
 export function playersSettleMs(d) {
+  if (Number.isInteger(d.rerollSlot)) return SPIN.player;
   const spin = playersSpinMs(d.players.length);
   return d.tie ? spin + DUEL.beat + (DUELS[d.tie.duel]?.ms ?? 0) + DUEL.respin : spin;
 }
 
-// Segundos desde la medianoche en la zona del evento. Se usa para la cuenta del siguiente bloque.
+// Representa la fecha y hora locales como UTC para calcular el desfase de la zona.
 const dayFormats = new Map();
-function secondsOfDay(ms, tz) {
+function localEpoch(ms, tz) {
   let fmt = dayFormats.get(tz);
   if (!fmt) {
-    const opts = { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' };
+    const opts = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' };
     try {
       fmt = new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: tz });
     } catch {
@@ -87,23 +113,21 @@ function secondsOfDay(ms, tz) {
     }
     dayFormats.set(tz, fmt);
   }
-  let h = 0;
-  let m = 0;
-  let s = 0;
-  for (const p of fmt.formatToParts(new Date(ms))) {
-    if (p.type === 'hour') h = Number(p.value);
-    else if (p.type === 'minute') m = Number(p.value);
-    else if (p.type === 'second') s = Number(p.value);
-  }
-  return h * 3600 + m * 60 + s;
+  const parts = Object.fromEntries(fmt.formatToParts(ms).map(({ type, value }) => [type, Number(value)]));
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
 }
 
-// Diferencia en segundos hasta una hora HH:MM del mismo día del evento.
-// Negativa si esa hora ya pasó: el itinerario va atrasado y se muestra así.
-export function secondsUntil(time, tz, now) {
+// Los bloques pertenecen al día local de inicio del evento.
+export function secondsUntil(time, tz, now, startsAt) {
   const [h, m] = String(time).split(':').map(Number);
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
-  return h * 3600 + m * 60 - secondsOfDay(now, tz);
+  const start = Date.parse(startsAt);
+  if (!Number.isFinite(start) || !Number.isFinite(h) || !Number.isFinite(m)) return null;
+  const day = new Date(localEpoch(start, tz));
+  day.setUTCHours(h, m, 0, 0);
+  const local = +day;
+  const estimated = local - (localEpoch(start, tz) - Math.floor(start / 1000) * 1000);
+  const target = local - (localEpoch(estimated, tz) - estimated);
+  return Math.ceil((target - now) / 1000);
 }
 
 // Dirección en hexadecimal de un participante o de un juego: 0x0007.

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node scripts/vercel-assets.js",
+  "outputDirectory": "vercel-public",
+  "functions": {
+    "api/chocoweb.js": {
+      "includeFiles": "public/**",
+      "maxDuration": 25
+    }
+  },
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/pantalla",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/pantalla",
+      "destination": "/api/chocoweb?__chocoweb=/pantalla"
+    },
+    {
+      "source": "/control",
+      "destination": "/api/chocoweb?__chocoweb=/control"
+    },
+    {
+      "source": "/jugador",
+      "destination": "/api/chocoweb?__chocoweb=/jugador"
+    },
+    {
+      "source": "/healthz",
+      "destination": "/api/chocoweb?__chocoweb=/healthz"
+    },
+    {
+      "source": "/control/:ruta*",
+      "destination": "/api/chocoweb?__chocoweb=/control/:ruta*"
+    },
+    {
+      "source": "/jugador/:ruta*",
+      "destination": "/api/chocoweb?__chocoweb=/jugador/:ruta*"
+    },
+    {
+      "source": "/premios/:ruta*",
+      "destination": "/api/chocoweb?__chocoweb=/premios/:ruta*"
+    },
+    {
+      "source": "/estado/:ruta*",
+      "destination": "/api/chocoweb?__chocoweb=/estado/:ruta*"
+    }
+  ]
+}

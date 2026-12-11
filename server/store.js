@@ -1,13 +1,15 @@
 import { EventEmitter } from 'node:events';
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { SCENES, MAX_SLOTS, DUEL_KINDS, FIGHT_STYLE_KEYS, DEFAULT_POINTS_BY_PLACE, slotsOf, normalizeActivityIcon } from '../public/js/shared.js';
+import { SCENES, MAX_SLOTS, DUEL_KINDS, FIGHT_STYLE_KEYS, DEFAULT_POINTS_BY_PLACE, RESULT_TIMING, activityFightStyle, slotsOf, normalizeActivityIcon } from '../public/js/shared.js';
 import { THEMES, DEFAULT_FROM, DEFAULT_TO, toMinutes } from '../public/js/palette.js';
 import { DrawError, pickGame, pickDraw, DUEL_CHANCE, secureRng } from './draw.js';
+import { prizeDisplay } from '../public/js/prize-display.js';
+import { activeMarket, finishMarket, gameOptions, marketSummary, optionId, restoreMarket, totalPoints } from './bets.js';
 
 export class CmdError extends Error {}
 
-const LIMITS = { participants: 500, itinerary: 60, games: 50, prizes: 40, log: 200 };
+const LIMITS = { participants: 500, itinerary: 60, games: 50, prizes: 60, log: 200 };
 
 const INITIAL_PRIZES = [
   { title: 'AL PAVO/A DEL AÑO', winner: 'Quezada Rodríguez, Roberto Enrique', runnerUp: 'Villa Valdiviezo, Favian Enrique' },
@@ -62,6 +64,11 @@ const int = (v, min, max, fallback) => {
 };
 const bool = (v) => v === true;
 
+function cancelGameMarket(state, roundId) {
+  const market = activeMarket(state);
+  if (market?.kind === 'game' && market.targetId === roundId) finishMarket(state, market);
+}
+
 // `theme` y las horas mandan los colores navideños de /pantalla (ver public/js/palette.js).
 const SETTING_DEFAULTS = {
   avoidRepeatGames: true,
@@ -75,37 +82,16 @@ const SETTING_DEFAULTS = {
   nightTo: DEFAULT_TO,
 };
 
-function seedState(now = Date.now()) {
-  // Mañana a las 09:00 en Lima (UTC-5).
-  const d = new Date(now + 24 * 3600 * 1000);
-  const startsAt = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 14, 0, 0)).toISOString();
-  const names = [
-    'Lucía Quispe', 'Mateo Rojas', 'Camila Vera', 'Diego Salas', 'Valeria Huamán', 'Sebastián Cruz',
-    'Andrea Paredes', 'Joaquín Torres', 'Daniela Mendoza', 'Rodrigo León', 'Fernanda Ríos', 'Gabriel Castro',
-    'Mariana Soto', 'Adrián Flores', 'Sofía Alva', 'Bruno Chávez', 'Renata Ortiz', 'Thiago Medina',
-    'Alejandra Núñez', 'Santiago Ponce', 'Paula Cabrera', 'Nicolás Vargas', 'Isabella Reyes', 'Emilio Navarro',
-  ];
-  const participants = names.map((name, i) => ({ id: i + 1, name, present: true, points: 0, played: false }));
+function seedState() {
   return {
     v: 4,
     rev: 0,
     nextId: 1000 + INITIAL_PRIZES.length,
-    meta: { sample: true },
-    event: { name: 'Premios Sistemas', startsAt, tz: 'America/Lima' },
+    meta: { sample: false },
+    event: { name: 'Premios Sistemas', startsAt: null, tz: 'America/Lima' },
     scene: 'contador',
-    itinerary: {
-      current: -1,
-      items: [
-        { id: 1, time: '09:00', title: 'Registro y bienvenida', note: '', activityId: null, activityPending: false },
-        { id: 2, time: '09:30', title: 'Apertura', note: '', activityId: null, activityPending: false },
-        { id: 3, time: '10:00', title: 'Juegos, ronda 1', note: '', activityId: 1, activityPending: false },
-        { id: 4, time: '11:00', title: 'Chocolatada', note: '', activityId: null, activityPending: false },
-        { id: 5, time: '11:30', title: 'Juegos, ronda 2', note: '', activityId: null, activityPending: true },
-        { id: 6, time: '12:30', title: 'Premios Sistemas', note: '', activityId: null, activityPending: false },
-        { id: 7, time: '13:00', title: 'Cierre', note: '', activityId: null, activityPending: false },
-      ],
-    },
-    participants,
+    itinerary: { current: -1, items: [] },
+    participants: [],
     games: [
       { id: 1, name: 'Mecanografía a contrarreloj', type: 'juego', icon: 'keyboard', desc: 'Escribe el fragmento sin errores antes que los demás.', format: 'draw', mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0, durationMin: 10, materials: '', played: false },
       { id: 2, name: 'Depura el código', type: 'juego', icon: 'bug', desc: 'Encuentra y corrige los errores en el código.', format: 'draw', mode: 'teams', players: 6, teams: 2, perTeam: 3, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0, durationMin: 15, materials: '', played: false },
@@ -130,14 +116,17 @@ function seedState(now = Date.now()) {
 }
 
 export class Store extends EventEmitter {
-  constructor({ dir, rng = secureRng, now = () => Date.now() } = {}) {
+  constructor({ dir, initialState, timers = true, rng = secureRng, now = () => Date.now() } = {}) {
     super();
     this.rng = rng;
     this.now = now;
     this.file = dir ? join(dir, 'state.json') : null;
     this.timer = null;
-    this.state = this.#load() ?? seedState(now());
+    this.resultTimer = null;
+    this.timers = timers;
+    this.state = this.#load() ?? initialState ?? seedState();
     this.#normalize();
+    this.scheduleResult();
   }
 
   #load() {
@@ -145,7 +134,7 @@ export class Store extends EventEmitter {
     try {
       return JSON.parse(readFileSync(this.file, 'utf8'));
     } catch (err) {
-      console.error('[chocoweb] state.json ilegible, arranco con datos de ejemplo:', err.message);
+      console.error('[chocoweb] state.json ilegible, arranco con el catálogo inicial:', err.message);
       return null;
     }
   }
@@ -186,6 +175,7 @@ export class Store extends EventEmitter {
       migratedPrizeSide = true;
     }
     s.rev ||= 0;
+    s.controlRev ??= s.rev;
     s.log ||= [];
     s.prizes ||= [];
     s.settings = { ...SETTING_DEFAULTS, ...s.settings };
@@ -205,6 +195,11 @@ export class Store extends EventEmitter {
     s.leaderboard ||= { top: 10 };
     s.games ||= [];
     s.draft ??= null;
+    s.markets ??= [];
+    for (const market of s.markets) {
+      if (market.kind === 'prize') finishMarket(s, market);
+    }
+    if (s.draw && !s.draw.roundId) s.draw.roundId = s.nextId++;
     s.itinerary ||= { current: -1, items: [] };
     s.itinerary.items ||= [];
     s.games = s.games.map((g) => {
@@ -242,12 +237,35 @@ export class Store extends EventEmitter {
     renameSync(tmp, this.file);
   }
 
-  #changed() {
+  #changed({ wager = false } = {}) {
     this.state.rev += 1;
+    if (!wager) this.state.controlRev += 1;
     this.emit('change');
+    this.scheduleResult();
     if (!this.file) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.flush(), 250);
+  }
+
+  scheduleResult() {
+    if (!this.timers) return;
+    clearTimeout(this.resultTimer);
+    const { scene, draw } = this.state;
+    if (scene !== 'sorteo' || draw?.phase !== 'result' || !draw.result?.advanceAt) return;
+    this.resultTimer = setTimeout(() => {
+      if (!this.advanceDueResult()) this.scheduleResult();
+    }, Math.max(0, draw.result.advanceAt - this.now()));
+    this.resultTimer.unref();
+  }
+
+  advanceDueResult() {
+    const { scene, draw } = this.state;
+    const due = draw?.phase === 'result' && draw.result?.advanceAt;
+    if (scene !== 'sorteo' || !due || due > this.now()) return false;
+    this.state.scene = 'leaderboard';
+    this.state.leaderboard.fromResult = true;
+    this.#changed();
+    return true;
   }
 
   #id() {
@@ -256,9 +274,21 @@ export class Store extends EventEmitter {
 
   // Vista que se manda por el socket. La pantalla pública no recibe el historial de puntos.
   view({ control = false } = {}) {
-    const { log, nextId, ...rest } = this.state;
-    if (control) return { ...rest, log };
+    const { log, nextId, markets, participants, selectedPrizeWinnerSide, controlRev, ...rest } = this.state;
+    const people = participants.map(({ email, googleSub, betDelta, ...person }) => ({
+      ...person, points: totalPoints({ ...person, betDelta }), ...(control ? { email } : {}),
+    }));
+    const market = activeMarket(this.state);
+    if (control) return { ...rest, participants: people, controlRev, selectedPrizeWinnerSide, log: log.map(({ restoreMarket: saved, ...entry }) => entry), market: market ? marketSummary(market) : null };
     const { draft, ...publicState } = rest;
+    publicState.participants = people;
+    publicState.prizes = rest.prizes.map((prize) => ({
+      id: prize.id, title: prize.title, revealed: prize.revealed,
+      ...(prize.revealed ? { winner: prize.winner } : {}),
+      ...(prize.id === rest.selectedPrizeId ? {
+        display: prizeDisplay(prize, selectedPrizeWinnerSide),
+      } : {}),
+    }));
     if (publicState.draw) {
       if (publicState.draw.game.format === 'open' && !['published', 'result'].includes(publicState.draw.phase)) {
         publicState.draw = null;
@@ -268,6 +298,51 @@ export class Store extends EventEmitter {
       publicState.draw = publicDraw;
     }
     return publicState;
+  }
+
+  registerPlayer(identity, name) {
+    const { sub, email } = identity;
+    const previous = this.state.participants.find((p) => p.googleSub === sub);
+    if (previous) return previous;
+    const fullName = typeof name === 'string' ? name.normalize('NFC').trim().replace(/[^\S\r\n]+/gu, ' ') : '';
+    if (fullName.length > 60 || !/^\p{L}[\p{L}\p{M}.'’\-]*(?: \p{L}[\p{L}\p{M}.'’\-]*)+$/u.test(fullName)) {
+      throw new CmdError('Escribe tus nombres y apellidos, hasta 60 caracteres.');
+    }
+    if (this.state.participants.length >= LIMITS.participants) throw new CmdError('Se alcanzó el límite de participantes.');
+    const person = { id: this.#id(), name: fullName, email, googleSub: sub, present: true, points: 0, played: false };
+    this.state.participants.push(person);
+    this.#changed();
+    this.flush();
+    return person;
+  }
+
+  playerView(participantId) {
+    const person = this.state.participants.find((p) => p.id === participantId);
+    if (!person) return null;
+    const current = activeMarket(this.state);
+    const markets = this.state.markets.filter((market) => market.kind === 'game' && (market === current || market.bets.some((bet) => bet.participantId === participantId)));
+    return {
+      name: person.name,
+      points: totalPoints(person),
+      markets: markets.slice(-20).reverse().map((market) => {
+        const ticket = market.bets.find((bet) => bet.participantId === participantId);
+        const summary = marketSummary(market);
+        return { ...summary, ticket: ticket ? { optionId: ticket.optionId, stake: ticket.stake, payout: ticket.payout } : null };
+      }),
+    };
+  }
+
+  placeBet(participantId, { marketId, optionId: choice, stake } = {}) {
+    const person = this.state.participants.find((p) => p.id === participantId);
+    const market = activeMarket(this.state);
+    if (!person || !market || market.kind !== 'game' || market.id !== marketId || market.status !== 'open') throw new CmdError('La apuesta está cerrada.');
+    if (!market.options.some((option) => option.id === choice)) throw new CmdError('Elige un candidato de la apuesta.');
+    if (!Number.isSafeInteger(stake) || stake < 1 || stake > totalPoints(person)) throw new CmdError('Ingresa una cantidad entera dentro de tu saldo.');
+    if (market.bets.some((bet) => bet.participantId === participantId)) throw new CmdError('Ya tienes una apuesta en esta ronda.');
+    market.bets.push({ participantId, optionId: choice, stake });
+    person.betDelta = (person.betDelta ?? 0) - stake;
+    this.#changed({ wager: true });
+    return this.playerView(participantId);
   }
 
   transmitDraft() {
@@ -282,6 +357,7 @@ export class Store extends EventEmitter {
     const snapshot = { ...game, ...draft, id: game.id, name: game.name };
     const seq = (this.state.draw?.seq ?? 0) + 1;
     this.state.draw = {
+      roundId: this.state.nextId++,
       seq,
       phase: 'game',
       chosenBy: draft.chosenBy,
@@ -300,8 +376,8 @@ export class Store extends EventEmitter {
   }
 
   apply(name, p = {}) {
+    if (!Object.hasOwn(COMMANDS, name)) throw new CmdError(`Comando desconocido: ${name}`);
     const fn = COMMANDS[name];
-    if (!fn) throw new CmdError(`Comando desconocido: ${name}`);
     try {
       const out = fn.call(this, p ?? {}) ?? null;
       this.#changed();
@@ -331,6 +407,28 @@ export class Store extends EventEmitter {
   reverseEntries(entries) {
     if (!entries.length) return;
     const last = entries.at(-1);
+    const savedMarket = entries.findLast((entry) => entry.restoreMarket)?.restoreMarket;
+    const currentMarket = activeMarket(this.state);
+    if (savedMarket?.status === 'locked' && currentMarket && currentMarket.id !== savedMarket.id) {
+      throw new CmdError('Liquida o cancela la apuesta actual antes de deshacer este cierre.');
+    }
+    const previousMarket = savedMarket ? restoreMarket(this.state, savedMarket) : null;
+    const undoPlayed = entries.findLast((entry) => entry.restorePlayed)?.restorePlayed;
+    let restorePlayed;
+    if (undoPlayed) {
+      const game = this.state.games.find((g) => g.id === undoPlayed.gameId);
+      const people = new Map(this.state.participants.map((p) => [p.id, p]));
+      restorePlayed = {
+        gameId: undoPlayed.gameId,
+        gamePlayed: game?.played ?? false,
+        people: undoPlayed.people.map(([id]) => [id, people.get(id)?.played ?? false]),
+      };
+      if (game) game.played = undoPlayed.gamePlayed;
+      for (const [id, played] of undoPlayed.people) {
+        const person = people.get(id);
+        if (person) person.played = played;
+      }
+    }
     for (const entry of entries) {
       for (const change of entry.changes) {
         const person = this.state.participants.find((x) => x.id === change.participantId);
@@ -354,17 +452,21 @@ export class Store extends EventEmitter {
     }
 
     const draw = this.state.draw;
-    const drawSnapshot = draw?.result?.closeId && entries.some((entry) => entry.closeId === draw.result.closeId)
-      ? { phase: draw.phase, winner: structuredClone(draw.winner), result: structuredClone(draw.result) }
-      : last.restoreDrawState ?? null;
-    if (draw?.result?.closeId && entries.some((entry) => entry.closeId === draw.result.closeId)) {
-      draw.phase = draw.game.format === 'open' ? 'published' : 'players';
+    const isActiveClose = draw?.result?.closeId && entries.some((entry) => entry.closeId === draw.result.closeId);
+    const canRestoreDraw = last.restoreDrawState && draw && draw.roundId === last.restoreDrawState.roundId && draw.phase !== 'result';
+    const drawSnapshot = isActiveClose || canRestoreDraw
+      ? { roundId: draw.roundId, phase: draw.phase, winner: structuredClone(draw.winner), result: structuredClone(draw.result) }
+      : null;
+    if (isActiveClose) {
+      draw.phase = draw.result.previousPhase ?? (draw.game.format === 'open' ? 'published' : draw.fightingStartedAt ? 'fighting' : 'players');
       draw.winner = null;
-      draw.result = { ...draw.result, closeId: null, closedAt: null };
-    } else if (last.restoreDrawState && draw) {
+      draw.result = null;
+      this.state.scene = 'sorteo';
+    } else if (canRestoreDraw) {
       draw.phase = last.restoreDrawState.phase;
       draw.winner = structuredClone(last.restoreDrawState.winner);
       draw.result = structuredClone(last.restoreDrawState.result);
+      this.state.scene = 'sorteo';
     }
 
     const correctionGroup = entries.some((entry) => entry.closeId) ? this.#id() : null;
@@ -380,9 +482,11 @@ export class Store extends EventEmitter {
         ...(entry.closeId ? { undoOfCloseId: entry.closeId } : {}),
       });
     }
-    if (drawSnapshot && correctionGroup) {
+    if ((drawSnapshot || restorePlayed || previousMarket) && correctionGroup) {
       const correction = this.state.log.at(-1);
       correction.restoreDrawState = drawSnapshot;
+      if (restorePlayed) correction.restorePlayed = restorePlayed;
+      if (previousMarket) correction.restoreMarket = previousMarket;
     }
     if (this.state.log.length > LIMITS.log) this.state.log.splice(0, this.state.log.length - LIMITS.log);
     return last.label;
@@ -402,6 +506,8 @@ const COMMANDS = {
   'scene.set'({ scene }) {
     if (!SCENES.includes(scene)) throw new CmdError('Escena no válida.');
     if (scene === 'sorteo') this.transmitDraft();
+    if (scene !== 'sorteo' && this.state.draw?.result) this.state.draw.result.advanceAt = null;
+    this.state.leaderboard.fromResult = false;
     this.state.scene = scene;
   },
 
@@ -461,34 +567,6 @@ const COMMANDS = {
     this.state.itinerary.current = int(index, -1, n - 1, -1);
   },
 
-  'participants.import'({ text, mode }) {
-    if (typeof text !== 'string') throw new CmdError('Texto no válido.');
-    const seen = new Set();
-    const names = [];
-    for (const raw of text.split(/\r?\n/)) {
-      const n = str(raw.replace(/^[\s\-*•\d.)]+(?=\p{L})/u, ''), 60);
-      const key = n.toLocaleLowerCase('es');
-      if (n && !seen.has(key)) {
-        seen.add(key);
-        names.push(n);
-      }
-    }
-    if (!names.length) throw new CmdError('No encontré nombres en el texto.');
-    let list = mode === 'replace' ? [] : this.state.participants;
-    if (mode === 'replace') {
-      this.state.draw = null;
-      this.state.log = [];
-    }
-    const existing = new Set(list.map((p) => p.name.toLocaleLowerCase('es')));
-    for (const n of names) {
-      if (existing.has(n.toLocaleLowerCase('es'))) continue;
-      list.push({ id: this.state.nextId++, name: n, present: true, points: 0, played: false });
-    }
-    if (list.length > LIMITS.participants) throw new CmdError(`Máximo ${LIMITS.participants} participantes.`);
-    this.state.participants = list;
-    this.state.meta.sample = false;
-  },
-
   'participants.present'({ id, present }) {
     const p = this.state.participants.find((x) => x.id === id);
     if (!p) throw new CmdError('Participante no encontrado.');
@@ -496,8 +574,10 @@ const COMMANDS = {
   },
 
   'participants.remove'({ id }) {
+    if (activeMarket(this.state)) throw new CmdError('Cancela o liquida la apuesta antes de quitar participantes.');
     const i = this.state.participants.findIndex((x) => x.id === id);
     if (i < 0) throw new CmdError('Participante no encontrado.');
+    if (this.state.participants[i].googleSub) throw new CmdError('Marca a este participante como ausente. Su perfil de Google se conserva.');
     this.state.participants.splice(i, 1);
   },
 
@@ -636,7 +716,9 @@ const COMMANDS = {
       throw new CmdError(`"${game.name}" necesita ${slotsOf(game)} jugadores y hay ${pool} presentes.`);
     }
     const seq = (this.state.draw?.seq ?? 0) + 1;
+    cancelGameMarket(this.state, this.state.draw?.roundId);
     this.state.draw = {
+      roundId: this.state.nextId++,
       seq,
       phase: 'game',
       chosenBy: gameId === null || gameId === undefined || gameId === 'random' ? 'random' : 'manual',
@@ -658,6 +740,7 @@ const COMMANDS = {
     const d = this.state.draw;
     if (!d || d.phase === 'result') throw new CmdError('Primero sortea un juego.');
     if (d.game.format === 'open') throw new CmdError('Las actividades abiertas no sortean jugadores.');
+    if (activeMarket(this.state)?.targetId === d.roundId) throw new CmdError('Cancela la apuesta antes de volver a sortear.');
     const asked = tie === true || DUEL_KINDS.includes(duel);
     const { players, tie: found } = pickDraw(this.state.participants, d.game, {
       avoidPlayed: this.state.settings.avoidRepeatPlayers,
@@ -667,6 +750,7 @@ const COMMANDS = {
     });
     d.players = players;
     d.tie = found;
+    d.rerollSlot = null;
     d.phase = 'players';
     d.seq += 1;
     d.playersStartedAt = this.now();
@@ -682,16 +766,14 @@ const COMMANDS = {
     const idx = d.players.findIndex((p) => p.slot === Number(slot));
     if (idx < 0) throw new CmdError('Cupo no válido.');
     const used = new Set(d.players.map((p) => p.participantId));
-    let pool = this.state.participants.filter(
+    const pool = this.state.participants.filter(
       (p) => p.present && !used.has(p.id) && (!this.state.settings.avoidRepeatPlayers || !p.played),
     );
-    if (!pool.length) {
-      pool = this.state.participants.filter((p) => p.present && !used.has(p.id));
-    }
     if (!pool.length) throw new CmdError('No hay otro participante disponible para reemplazar.');
     const pick = pool[this.rng(pool.length)];
     d.players[idx] = { ...d.players[idx], participantId: pick.id, name: pick.name };
     d.tie = null;
+    d.rerollSlot = d.players[idx].slot;
     d.seq += 1;
     d.playersStartedAt = this.now();
     this.state.scene = 'sorteo';
@@ -705,7 +787,7 @@ const COMMANDS = {
     }
     const fightStyle = FIGHT_STYLE_KEYS.includes(style)
       ? style
-      : FIGHT_STYLE_KEYS[this.rng(FIGHT_STYLE_KEYS.length)];
+      : activityFightStyle(d.game);
     d.phase = 'fighting';
     d.fightStyle = fightStyle;
     d.fightingStartedAt = this.now();
@@ -713,12 +795,17 @@ const COMMANDS = {
     this.state.scene = 'sorteo';
   },
 
-  'draw.publish'() {
+  'draw.publish'({ participantIds } = {}) {
     const d = this.state.draw;
     if (!d || d.game.format !== 'open' || d.phase !== 'game') {
       throw new CmdError('Primero transmite una actividad abierta.');
     }
+    if (participantIds !== undefined && !Array.isArray(participantIds)) throw new CmdError('Selecciona participantes válidos.');
+    const selected = this.state.participants.filter((p) => p.present && (!participantIds || participantIds.includes(p.id)));
+    if (participantIds && !selected.length) throw new CmdError('Selecciona quiénes participan antes de publicar.');
+    d.openParticipantIds = selected.map((p) => p.id);
     d.phase = 'published';
+    d.fightStyle = activityFightStyle(d.game);
     d.publishedAt = this.now();
     this.state.scene = 'sorteo';
   },
@@ -730,6 +817,7 @@ const COMMANDS = {
     const hadPublicDraw = Boolean(d);
     this.state.draft = null;
     if (hadPublicDraw) {
+      cancelGameMarket(this.state, d.roundId);
       this.state.draw = null;
       this.state.scene = returnScene && SCENES.includes(returnScene) ? returnScene : 'contador';
     }
@@ -742,6 +830,7 @@ const COMMANDS = {
     this.state.draft = null;
     try {
       COMMANDS['draw.prepare'].call(this, { gameId });
+      cancelGameMarket(this.state, previousDraw?.roundId);
     } catch (err) {
       this.state.draw = previousDraw;
       this.state.draft = previousDraft;
@@ -749,30 +838,29 @@ const COMMANDS = {
     }
   },
 
-  'draw.close'({ placements, pointsByPlace, participationPoints, participantIds } = {}) {
+  'draw.close'({ placements, participantIds } = {}) {
     const d = this.state.draw;
     if (!d || !['players', 'fighting', 'published'].includes(d.phase)) throw new CmdError('La actividad todavía no está lista para cerrar.');
     if (!Array.isArray(placements) || !placements.some((p) => Number(p.place) === 1)) {
       throw new CmdError('Registra al menos un primer puesto antes de cerrar.');
     }
     if (d.phase === 'players' && !d.players?.length) throw new CmdError('No hay participantes sorteados.');
-    const table = Array.isArray(pointsByPlace)
-      ? pointsByPlace.slice(0, 5).map((n) => int(n, 0, 100, 0))
-      : d.game.pointsByPlace;
+    const table = [...DEFAULT_POINTS_BY_PLACE];
     const allowed = new Set(d.game.format === 'draw'
-      ? d.players.map((p) => p.participantId)
-      : (Array.isArray(participantIds) ? participantIds : []).filter((id) => this.state.participants.some((p) => p.id === id && p.present)));
+      ? d.players.filter((p) => this.state.participants.some((person) => person.id === p.participantId)).map((p) => p.participantId)
+      : (Array.isArray(participantIds) ? participantIds : d.openParticipantIds ?? [])
+        .filter((id) => (!d.openParticipantIds || d.openParticipantIds.includes(id)) && this.state.participants.some((p) => p.id === id && p.present)));
     if (!allowed.size) throw new CmdError('Selecciona quiénes participaron en la actividad.');
     const resolved = [];
     const occupied = new Map();
     for (const raw of placements) {
-      const place = int(raw.place, 1, 5, 0);
-      if (!place) throw new CmdError('Puesto no válido.');
+      const place = Number(raw.place);
+      if (!Number.isInteger(place) || place < 1 || place > 5) throw new CmdError('Puesto no válido.');
       let ids = [];
       let team = null;
       if (d.game.mode === 'teams' && d.game.format === 'draw') {
-        team = int(raw.team, 0, d.game.teams - 1, -1);
-        if (team < 0) throw new CmdError('Equipo no válido.');
+        team = raw.team;
+        if (!Number.isInteger(team) || team < 0 || team >= d.game.teams) throw new CmdError('Equipo no válido.');
         ids = d.players.filter((p) => p.team === team).map((p) => p.participantId);
       } else {
         ids = Array.isArray(raw.participantIds) ? raw.participantIds : [];
@@ -789,6 +877,7 @@ const COMMANDS = {
     for (const placement of resolved) {
       const existing = uniqueByPlace.get(placement.place);
       if (existing) {
+        if (placement.team !== existing.team) throw new CmdError('Ya hay un equipo en ese puesto.');
         existing.participantIds = [...new Set([...existing.participantIds, ...placement.participantIds])];
       } else {
         uniqueByPlace.set(placement.place, { ...placement });
@@ -796,35 +885,37 @@ const COMMANDS = {
     }
     resolved.splice(0, resolved.length, ...uniqueByPlace.values());
     const first = resolved.find((p) => p.place === 1);
+    const previousPhase = d.phase;
     const closeId = this.state.nextId++;
+    const entryParticipants = [...allowed];
+    const game = this.state.games.find((g) => g.id === d.game.id);
+    const restorePlayed = {
+      gameId: d.game.id,
+      gamePlayed: game?.played ?? false,
+      people: this.state.participants.filter((p) => allowed.has(p.id)).map((p) => [p.id, p.played]),
+    };
     const closeLabel = d.game.name;
     const placeNames = ['1.º', '2.º', '3.º', '4.º', '5.º'];
     for (const placement of resolved) {
       const points = table[placement.place - 1] ?? 0;
       if (!points) continue;
-      for (const id of placement.participantIds) {
-        const person = this.state.participants.find((p) => p.id === id);
-        this.award([{ participantId: id, delta: points }], `${closeLabel} · ${placeNames[placement.place - 1]}`, 'game', {
-          gameId: d.game.id, closeId, place: placement.place,
-        });
-        if (person) person.played = true;
-      }
+      const changes = placement.participantIds.map((participantId) => ({ participantId, delta: points }));
+      this.award(changes, `${closeLabel} · ${placeNames[placement.place - 1]}`, 'game', {
+        gameId: d.game.id, closeId, place: placement.place,
+      });
     }
-    const entryParticipants = [...allowed];
-    const participation = int(participationPoints, 0, 100, d.game.participationPoints);
-    if (participation) {
-      for (const id of entryParticipants) {
-        const person = this.state.participants.find((p) => p.id === id);
-        this.award([{ participantId: id, delta: participation }], `${closeLabel} · participación`, 'game', {
-          gameId: d.game.id, closeId, place: null,
-        });
-      }
+    this.state.log.at(-1).restorePlayed = restorePlayed;
+    const market = activeMarket(this.state);
+    if (market?.kind === 'game' && market.targetId === d.roundId) {
+      const saved = { ...structuredClone(market), status: 'locked' };
+      this.state.log.at(-1).restoreMarket = saved;
+      const winners = first.participantIds.map((id) => optionId(id, first.team));
+      finishMarket(this.state, market, [...new Set(winners)]);
     }
     for (const id of entryParticipants) {
       const person = this.state.participants.find((p) => p.id === id);
       if (person) person.played = true;
     }
-    const game = this.state.games.find((g) => g.id === d.game.id);
     if (game) game.played = true;
     d.phase = 'result';
     d.winner = {
@@ -840,8 +931,8 @@ const COMMANDS = {
         if (!person) return null;
         const place = occupied.get(id) ?? null;
         const team = d.players?.find((p) => p.participantId === id)?.team ?? null;
-        const delta = (place ? table[place - 1] ?? 0 : 0) + participation;
-        return { participantId: id, name: person.name, team, place, delta, totalPoints: person.points };
+        const delta = place ? table[place - 1] ?? 0 : 0;
+        return { participantId: id, name: person.name, team, place, delta, totalPoints: totalPoints(person) };
       })
       .filter(Boolean)
       .sort((a, b) => (a.place ?? 99) - (b.place ?? 99) || b.totalPoints - a.totalPoints || a.name.localeCompare(b.name, 'es'));
@@ -850,11 +941,14 @@ const COMMANDS = {
       placements: resolved,
       participantIds: entryParticipants,
       pointsByPlace: table,
-      participationPoints: participation,
+      participationPoints: 0,
       individualAwards,
       closeId,
       closedAt: this.now(),
+      previousPhase,
+      advanceAt: this.now() + RESULT_TIMING.victory + RESULT_TIMING.summary,
     };
+    this.state.scene = 'sorteo';
   },
 
   'draw.undoClose'() {
@@ -868,78 +962,25 @@ const COMMANDS = {
       d.winner = null;
       d.result = { ...d.result, closeId: null, closedAt: null };
     }
+    this.state.scene = 'sorteo';
     return label;
   },
 
   'draw.winner'({ type, participantId, team }) {
     const d = this.state.draw;
     if (!d || !['players', 'fighting'].includes(d.phase) || !d.players) throw new CmdError('Todavía no hay jugadores sorteados.');
-    let ids;
-    let label;
-    if (type === 'team') {
-      if (d.game.mode !== 'teams') throw new CmdError('Este juego no es por equipos.');
-      ids = d.players.filter((x) => x.team === team).map((x) => x.participantId);
-      if (!ids.length) throw new CmdError('Equipo no encontrado.');
-      label = `${d.game.name}: ganó el equipo ${String.fromCharCode(65 + team)}`;
-    } else {
-      const w = d.players.find((x) => x.participantId === participantId);
-      if (!w) throw new CmdError('Ese jugador no está en la partida.');
-      ids = [w.participantId];
-      label = `${d.game.name}: ganó ${w.name}`;
-    }
-    const game = this.state.games.find((g) => g.id === d.game.id);
-    const restore = {
-      gameId: d.game.id,
-      gamePlayed: game?.played ?? false,
-      playerIds: d.players.map((x) => x.participantId).filter((id) => !this.state.participants.find((p) => p.id === id)?.played),
-    };
-    const entry = this.award(ids.map((participantId) => ({ participantId, delta: d.game.points })), label, 'draw', { restore });
-    if (game) game.played = true;
-    for (const x of d.players) {
-      const person = this.state.participants.find((p) => p.id === x.participantId);
-      if (person) person.played = true;
-    }
-    d.phase = 'result';
-    d.winner = {
-      type: type === 'team' ? 'team' : 'player',
-      team: type === 'team' ? team : null,
-      participantIds: ids,
-      points: d.game.points,
-      entryId: entry?.id ?? null,
-    };
-    const winnerSet = new Set(ids);
-    const individualAwards = d.players
-      .map((x) => {
-        const person = this.state.participants.find((p) => p.id === x.participantId);
-        if (!person) return null;
-        const won = winnerSet.has(x.participantId);
-        return {
-          participantId: x.participantId,
-          name: person.name,
-          team: x.team ?? null,
-          place: won ? 1 : null,
-          delta: won ? d.game.points : 0,
-          totalPoints: person.points,
-        };
-      })
-      .filter(Boolean)
-      .sort((a, b) => (a.place ?? 99) - (b.place ?? 99) || b.totalPoints - a.totalPoints || a.name.localeCompare(b.name, 'es'));
-    d.result = {
-      placements: [{ place: 1, team: type === 'team' ? team : null, participantIds: ids }],
-      participantIds: d.players.map((x) => x.participantId),
-      pointsByPlace: [d.game.points],
-      participationPoints: 0,
-      individualAwards,
-      closeId: null,
-      closedAt: this.now(),
-    };
+    if ((type === 'team') !== (d.game.mode === 'teams')) throw new CmdError('El ganador debe coincidir con el formato de la actividad.');
+    const winner = type === 'team' ? { team } : { participantIds: [participantId] };
+    COMMANDS['draw.close'].call(this, { placements: [{ place: 1, ...winner }] });
   },
 
   'leaderboard.set'({ top }) {
     this.state.leaderboard.top = int(top, 3, 15, 10);
+    this.state.leaderboard.fromResult = false;
   },
 
   'leaderboard.reset'() {
+    if (activeMarket(this.state)) throw new CmdError('Cancela o liquida la apuesta antes de reiniciar los puntajes.');
     this.state.participants.forEach((p) => {
       p.points = 0;
       p.played = false;
@@ -967,15 +1008,18 @@ const COMMANDS = {
     if (!Array.isArray(items)) throw new CmdError('Premios no válidos.');
     if (items.length > LIMITS.prizes) throw new CmdError(`Máximo ${LIMITS.prizes} premios.`);
     const old = new Map(this.state.prizes.map((p) => [p.id, p]));
-    this.state.prizes = items
+    const next = items
       .map((it) => ({
         id: Number.isInteger(it.id) ? it.id : this.state.nextId++,
         title: str(it.title, 60),
         winner: str(it.winner, 60),
-        runnerUp: old.get(it.id)?.runnerUp ?? '',
+        runnerUp: it.runnerUp === undefined ? old.get(it.id)?.runnerUp ?? '' : str(it.runnerUp, 60),
+        winnerImage: old.get(it.id)?.winnerImage ?? null,
+        runnerUpImage: old.get(it.id)?.runnerUpImage ?? null,
         revealed: old.get(it.id)?.revealed ?? false,
       }))
       .filter((it) => it.title);
+    this.state.prizes = next;
     if (!this.state.prizes.some((prize) => prize.id === this.state.selectedPrizeId)) {
       this.state.selectedPrizeId = null;
       this.state.selectedPrizeWinnerSide = null;
@@ -993,9 +1037,42 @@ const COMMANDS = {
   },
 
   'prizes.reveal'({ id, revealed }) {
-    const p = this.state.prizes.find((x) => x.id === id);
-    if (!p) throw new CmdError('Premio no encontrado.');
+    const p = this.state.prizes.find((item) => item.id === this.state.selectedPrizeId);
+    if (!p || p.id !== id) throw new CmdError('Selecciona la categoría que quieres revelar.');
     if (revealed && !p.winner) throw new CmdError('Ese premio no tiene ganador escrito todavía.');
     p.revealed = bool(revealed);
+    this.state.scene = 'premios';
+  },
+
+  'prizes.photo'({ id, position, key }) {
+    const prize = this.state.prizes.find((item) => item.id === id);
+    if (!prize) throw new CmdError('Premio no encontrado.');
+    if (!['winner', 'runnerUp'].includes(position) || !/^[a-f0-9]{64}\.(png|jpg|webp)$/.test(key)) {
+      throw new CmdError('Foto no válida.');
+    }
+    prize[position + 'Image'] = key;
+    this.flush();
+  },
+
+  'bets.open'({ kind }) {
+    if (kind !== 'game') throw new CmdError('Las apuestas se abren en Actividades.');
+    if (activeMarket(this.state)) throw new CmdError('Ya hay una apuesta en curso.');
+    const draw = this.state.draw;
+    if (!draw || !['fighting', 'published'].includes(draw.phase)) throw new CmdError('Primero confirma los participantes o publica la actividad.');
+    const options = gameOptions(draw, this.state.participants);
+    if (options.length < 2) throw new CmdError('Se necesitan dos o más opciones para abrir una apuesta.');
+    this.state.markets.push({ id: this.state.nextId++, kind, targetId: draw.roundId, title: draw.game.name, options, status: 'open', bets: [] });
+  },
+
+  'bets.lock'({ id }) {
+    const market = activeMarket(this.state);
+    if (!market || market.id !== id || market.status !== 'open') throw new CmdError('La apuesta ya está cerrada.');
+    market.status = 'locked';
+  },
+
+  'bets.cancel'({ id }) {
+    const market = activeMarket(this.state);
+    if (!market || market.id !== id) throw new CmdError('La apuesta ya terminó.');
+    finishMarket(this.state, market);
   },
 };

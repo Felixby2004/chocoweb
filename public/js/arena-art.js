@@ -51,30 +51,38 @@ export function arenaBackdropSvg(game) {
   return `<svg class="arena-bg" viewBox="0 0 96 24" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">${BACKDROPS[kind]}</svg>`;
 }
 
-// Muñequito pixel art 10x9 con espada pixelada y color configurable por bando/jugador.
+
+const EQUIPMENT = {
+  espadas: ['...II', '..II.', 'HII..', '.H...', 'H....'],
+  magia: ['.PPP.', 'PIIIP', '.PPP.', '..H..', '..H..'],
+  nieve: ['.III.', 'IIIII', 'IIIII', '.III.', '.....'],
+  relampago: ['..HH.', '.HH..', '..HH.', '...H.', '..H..'],
+  super: ['.HH..', 'HIIH.', 'HHHH.', '.HH..', '.....'],
+  teclado: ['.....', 'IIIII', 'IHIHI', 'IIIII', '.....'],
+  codigo: ['P...P', '.P.P.', 'P...P', 'IIIII', '.....'],
+  dibujo: ['....I', '...HI', '..HH.', '.HH..', 'P....'],
+  redes: ['.III.', 'I...I', '..H..', '.HPH.', '..H..'],
+  mimica: ['.III.', 'I.I.I', 'IIIII', '.I.I.', '..I..'],
+  regalos: ['.H.H.', '..H..', 'HHHHH', 'PHIHP', 'PHHHP'],
+  trivia: ['.III.', 'I...I', '...I.', '..I..', '..I..'],
+  dados: ['IIIII', 'IPIII', 'IIPII', 'IIIPI', 'IIIII'],
+};
+
 const FIGHTER_ROWS = [
-  '..####....',
-  '.######...',
-  '.#.##.#..#',
-  '.######..#',
-  '..####..##',
-  '.######.#.',
-  '.######...',
-  '..#..#....',
-  '..#..#....',
+  '..####..', '.######.', '.#.##.#.', '.######.', '..####..',
+  '.######.', '.######.', '..#..#..', '..#..#..',
 ];
 
-export function fighterSvg(color = 'var(--mascot)', flip = false) {
-  const rects = [];
-  FIGHTER_ROWS.forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
-      if (row[x] !== '#') continue;
-      const isEye = y === 2 && (x === 2 || x === 5);
-      const isBlade = x >= 8 && y <= 4;
-      const isHilt = x >= 8 && y === 5;
-      const fill = isEye ? 'var(--ground)' : isBlade ? 'var(--ink)' : isHilt ? 'var(--gold)' : color;
-      rects.push(`<rect x="${x}" y="${y}" width="1" height="1" fill="${fill}"/>`);
-    }
-  });
-  return `<svg class="arena-fighter__svg ${flip ? 'is-flip' : ''}" viewBox="0 0 10 9" shape-rendering="crispEdges" aria-hidden="true">${rects.join('')}</svg>`;
+export function equipmentSvg(style, cssClass = '') {
+  const pixels = EQUIPMENT[style] ?? EQUIPMENT.espadas;
+  const colors = { I: 'var(--ink)', H: 'var(--gold-light)', P: 'var(--changed)' };
+  const art = pixels.flatMap((row, y) => [...row].map((pixel, x) => colors[pixel]
+    ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${colors[pixel]}"/>` : '')).join('');
+  return `<svg class="${cssClass}" viewBox="0 0 5 5" shape-rendering="crispEdges" aria-hidden="true">${art}</svg>`;
+}
+
+export function fighterSvg(color, style) {
+  const body = FIGHTER_ROWS.flatMap((row, y) => [...row].map((pixel, x) => pixel === '#'
+    ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${y === 2 && (x === 2 || x === 5) ? 'var(--ground)' : color}"/>` : '')).join('');
+  return `<div class="arena-sprite" aria-hidden="true"><svg viewBox="0 0 8 9" shape-rendering="crispEdges">${body}</svg>${equipmentSvg(style, 'arena-tool')}</div>`;
 }

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import WebSocket from 'ws';
 import { createApp, attachSockets } from '../server/index.js';
-import { Store } from '../server/store.js';
+import { fixtureStore } from './fixtures.js';
 
 async function boot() {
-  const store = new Store({ rng: () => 0 });
+  const store = fixtureStore({ rng: () => 0 });
   const { app, isAuthed } = createApp({ password: 'cacao-123', store });
   const server = createServer(app);
   const wss = attachSockets(server, { store, isAuthed });

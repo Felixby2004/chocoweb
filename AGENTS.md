@@ -8,6 +8,7 @@ Chocoweb conduce un evento de un solo día (Premios Sistemas):
 
 - `/pantalla` es pública y solo muestra. Va en un proyector, en una sala a media luz, vista desde lejos.
 - `/control` pide contraseña y es el control remoto. Todo lo que se hace ahí aparece en `/pantalla` en vivo, sin recargar.
+- `/jugador` permite consultar el saldo y apostar puntos con un correo institucional autenticado por Google. Cada persona registra su nombre completo una vez.
 - Hay contador hasta el inicio, itinerario, sorteo con ruletas de tragamonedas (primero el juego, luego los jugadores), leaderboard, "Premios Sistemas", mascotas, Navidad, sorpresas y duelos de desempate.
 
 El idioma de la interfaz, los documentos y los commits es **español**.
@@ -36,6 +37,8 @@ npm test                                  # node --test "test/*.test.js"; todas 
 ```
 
 Variables: `CONTROL_PASSWORD` (si falta, el servidor inventa una y la imprime), `PORT` (3000), `HOST`, `DATA_DIR` (`./data`, ahí vive `state.json`), `SESSION_SECRET`, `TRUST_PROXY`. `data/`, `*.log` y `.impeccable/review|live|build` están en `.gitignore`.
+
+Para Vercel, sigue la sección de despliegue del README. `api/chocoweb.js` atiende las tres vistas y `server/supabase.js` guarda el estado por versión. El navegador consulta el estado por HTTP en producción. Las fotos se guardan en el bucket privado de Supabase y el avance al Top 5 usa la hora guardada del cierre.
 
 Para probar con un navegador, levanta una copia aparte con un `DATA_DIR` temporal y otro puerto (por ejemplo `CONTROL_PASSWORD=cacao-test PORT=3100 DATA_DIR=/tmp/chocoweb-test node server/index.js`). **Reinícala cada vez que cambies código del servidor** y apaga solo lo que tú levantaste.
 
@@ -141,7 +144,7 @@ Cosas que muerden:
 
 ## Abierto (no inventes)
 
-- **Premios Sistemas:** las 37 categorías y sus resultados iniciales se cargan desde el Excel. Elegir una categoría sortea en el servidor si el ganador definitivo va a la izquierda o a la derecha, y conserva ese lado hasta elegir otra; antes de revelar se muestran ambos puestos y el `VS`, y al revelar desaparecen el segundo puesto y el `VS`, centrando el recuadro del ganador y el título arriba; el nombre conserva el ámbar. No hay mecánica de apuestas ni de entrega adicional.
-- **Datos reales:** fecha de inicio, itinerario, participantes y catálogo de juegos los carga el operador desde `/control`. Los de ejemplo se marcan como tales.
+- **Premios Sistemas:** se conservan las categorías y los resultados del Excel. Se suben las fotos del ganador y del segundo puesto en `/control`. Al elegir una categoría se proyecta una foto. El botón superior revela el nombre y la foto del ganador. Las apuestas son solo para actividades.
+- **Datos reales:** el operador carga la fecha y el itinerario desde `/control`. El jugador se inscribe desde `/jugador`. El catálogo de actividades se conserva. Para limpiar o restaurar un ensayo con respaldo, usa `scripts/datos-locales.js`.
 - **Quien ya jugó, ¿puede salir en otros juegos?** Por defecto sí; hay una opción para excluirlo.
 - **«El combate de pureya»:** el usuario pidió un desempate "tipo el combate de pureya entre números". No se conoce la referencia; se interpretó como un duelo pixel entre los dos candidatos. Si era otra cosa, hay que preguntar.

@@ -246,7 +246,15 @@ En `/pantalla`, tres columnas: dirección en tinta 3, contenido, etiqueta o punt
 Título en Press Start 2P y fecha en VT323. Cada fila lleva hora, bloque y una etiqueta con la actividad vinculada o `por sortear`. El bloque actual se invierte y lleva una placa `ahora` en la esquina superior derecha; los pasados se tachan. Al pie, la cuenta al siguiente bloque (Press Start 2P) y una barra de progreso de 1.2u con borde de 1px que avanza en pasos. La etiqueta `por sortear` es un chip de borde discontinuo que late; con movimiento reducido no late. El estado pendiente no usa ámbar: el ámbar sigue siendo solo para lo que cambió. En `/control`, **Iniciar actividad** es primario y late suavemente cuando el bloque está por sortear.
 
 ### Actividades y resultados
-El borrador de una actividad vive solo en `/control`; no aparece en la vista previa ni en `/pantalla` hasta transmitirlo. En el sorteo, un carrusel horizontal centra la tarjeta que el servidor ya eligió; no vuelve a sortear en el navegador. Los tipos se distinguen con chips y acentos de color. Después giran hacia abajo las ruletas de jugadores. Una actividad abierta muestra su tipo, instrucciones, duración y materiales solo después de pulsar **Publicar actividad**. El resultado usa filas de puestos con participantes o equipos y puntos; la bonificación por participación queda en una línea aparte.
+El borrador de una actividad vive solo en `/control`. Al transmitirlo, un carrusel horizontal centra la tarjeta que eligió el servidor. Los tipos se distinguen con chips y acentos de color, y las ruletas de jugadores bajan en vertical. Volver a sortear un cupo mueve solo su columna. El formulario muestra las cantidades de equipo únicamente cuando se elige ese formato.
+
+La arena mantiene los sprites de píxel, con herramientas y movimientos según el nombre o el icono de la actividad. En la victoria, los demás personajes salen despedidos y los ganadores ocupan el centro. Cada integrante de un equipo aparece con su nombre y sus puntos en ámbar. Una tabla breve de puestos precede al Top 5 individual. El servidor marca los tiempos y el cambio de escena. La vista previa y el movimiento reducido muestran el resultado sin animación.
+
+En Vercel, el proyector y la vista previa leen por HTTP la misma versión del evento y las mismas marcas de tiempo. Si se abre una pantalla después de la animación de victoria, el servidor puede llevarla directamente al Top 5.
+
+### Jugador
+
+`/jugador` usa las mismas líneas rectas y tipografías del panel. Con Navidad sigue la paleta verde pino de tarde y azul de noche de la sala, con guirnalda y nieve pixeladas; el movimiento reducido deja el marco quieto. La vista principal muestra el saldo. Las apuestas de actividades tienen su propia vista.
 
 ### Leaderboard
 La pantalla pública muestra las posiciones configuradas por el operador, con puntos en Press Start 2P y nombres en VT323. Los tres primeros llevan retratos y trofeos pixel, con bordes de oro, plata y bronce; el primero queda invertido, con tinta oscura legible. En `/control`, la lista permite buscar, desplegar el historial individual, ajustar puntos con un motivo y deshacer movimientos. Las correcciones permanecen en el historial.
@@ -255,7 +263,7 @@ La pantalla pública muestra las posiciones configuradas por el operador, con pu
 En `/control`, cada categoría se muestra en una carta seleccionable: espacio de imagen vacío sobre el nombre. Usa fondo cacao elevado, una línea de 1px y VT323; al seleccionarla, la carta activa se invierte como el cursor. El formulario existente conserva la edición de categoría, ganador y revelar.
 
 ### Enfrentamiento de Premios Sistemas
-En `/pantalla`, antes de revelar, el título de la categoría va arriba y dos recuadros de esquinas rectas muestran el espacio vacío para imagen y el nombre, separados por `VS`. Al seleccionar una categoría, el servidor sortea si el ganador definitivo aparece a la izquierda o a la derecha y conserva ese lado hasta seleccionar otra; el segundo puesto ocupa el otro recuadro. Al revelar desaparecen el segundo puesto y el `VS`; el recuadro del ganador se centra horizontal y verticalmente en la escena, con el título centrado encima y el nombre en ámbar. El efecto de fuegos se conserva. La frase icónica solo muestra al ganador, centrado.
+El título queda centrado sobre un solo recuadro. Al elegir la categoría aparece una de las fotos, sin nombre ni puesto. Revelar reemplaza esa vista por la foto del ganador y su nombre en ámbar. El recuadro conserva las esquinas rectas y la foto completa.
 
 ### Contador
 Cuatro celdas (`d`, `h`, `m`, `s`) con borde de 1px, cifras en Press Start 2P a 36u y la unidad en VT323 abajo a la derecha. Cuando cambia un segundo, solo las cifras que cambiaron caen un cuarto de su altura en cuatro pasos (`steps(4)`) y pasan de ámbar a blanco. Minutos, horas y días tienen un efecto propio y más fuerte, con tres niveles:

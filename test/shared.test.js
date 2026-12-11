@@ -12,8 +12,11 @@ test('normaliza el tipo de actividad para etiquetas visuales', () => {
 
 test('la cuenta del siguiente bloque usa la zona del evento', () => {
   const now = Date.parse('2026-12-11T14:15:00Z'); // 09:15 en Lima (UTC-5)
-  assert.equal(secondsUntil('09:30', 'America/Lima', now), 15 * 60);
-  assert.equal(secondsUntil('09:00', 'America/Lima', now), -15 * 60);
+  const start = '2026-12-11T15:00:00Z';
+  assert.equal(secondsUntil('09:30', 'America/Lima', now, start), 15 * 60);
+  assert.equal(secondsUntil('09:00', 'America/Lima', now, start), -15 * 60);
+  assert.equal(secondsUntil('09:00', 'America/Lima', now, '2026-12-12T14:00:00Z'), 23 * 3600 + 45 * 60);
+  assert.equal(secondsUntil('09:00', 'America/Lima', now, null), null);
 });
 
 test('la fecha del evento se lee en la zona del evento', () => {

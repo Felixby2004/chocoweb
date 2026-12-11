@@ -545,6 +545,11 @@
         "name": "itinerary-progress",
         "value": "steps(8) 500ms",
         "purpose": "La barra de progreso del itinerario avanza en pasos al cambiar de bloque."
+      },
+      {
+        "name": "activity-victory",
+        "value": "4200 ms de victoria y 5800 ms de puestos",
+        "purpose": "Los sprites reaccionan al resultado y el ganador se acerca al centro. El nombre y los puntos en ámbar preceden al Top 5 individual. La vista previa y el movimiento reducido muestran los puestos sin animar."
       }
     ],
     "breakpoints": [
@@ -635,15 +640,15 @@
       "name": "Carta de premio",
       "kind": "custom",
       "refersTo": "row-cursor",
-      "description": "Carta seleccionable: espacio de imagen vacío y nombre de categoría; la activa se invierte.",
+      "description": "Carta seleccionable con nombre y miniatura si hay foto. La carta activa se invierte.",
       "html": "<div class=\"ds-s\"><button class=\"ds-prize\" aria-pressed=\"true\"><div></div><h4>AL MEJOR DELEGADO</h4></button></div>",
       "css": "*{box-sizing:border-box}.ds-s{--ground:oklch(14.5% 0.012 55);--raise:oklch(19.5% 0.018 52);--ink:oklch(98.5% 0.004 85);--line:oklch(34% 0.016 55);--cursor:oklch(98.5% 0.004 85);--on-cursor:oklch(14.5% 0.012 55);--on-cursor-2:oklch(36% 0.014 55);background:var(--ground);color:var(--ink);font-family:'VT323',ui-monospace,monospace;padding:12px}.ds-prize{display:block;width:10rem;padding:0;background:var(--ground);color:var(--ink);border:1px solid var(--line);border-radius:0;font:inherit;text-align:left;cursor:pointer}.ds-prize[aria-pressed=true]{background:var(--cursor);color:var(--on-cursor)}.ds-prize div{aspect-ratio:4/3;background:var(--raise);border-bottom:1px solid var(--line)}.ds-prize h4{margin:0;padding:.6rem .75rem;font-size:1rem;font-weight:400}"
     },
     {
-      "name": "Enfrentamiento de premio",
+      "name": "Revelación de premio",
       "kind": "custom",
       "refersTo": "row-changed",
-      "description": "Al revelar desaparecen el segundo puesto y el VS. El recuadro del ganador se centra en la escena, con el título centrado encima y el ámbar activo.",
+      "description": "Al elegir una categoría aparece una foto sin nombre. El revelado muestra la foto completa del ganador y su nombre en ámbar.",
       "html": "<div class=\"ds-s\"><div class=\"ds-match\"><figure class=\"ds-contender\"><div></div><figcaption class=\"is-winner\">Ganador definitivo</figcaption></figure></div></div>",
       "css": "*{box-sizing:border-box}.ds-s{--ground:oklch(14.5% 0.012 55);--raise:oklch(19.5% 0.018 52);--ink:oklch(98.5% 0.004 85);--line:oklch(34% 0.016 55);--changed:oklch(84% 0.15 78);--on-changed:oklch(18% 0.03 60);background:var(--ground);color:var(--ink);font-family:'VT323',ui-monospace,monospace;padding:12px}.ds-match{display:grid;grid-template-columns:minmax(0,30rem);justify-content:center;min-height:32rem;gap:1rem;align-items:center}.ds-contender{display:grid;grid-template-rows:1fr auto;height:14rem;margin:0;border:1px solid var(--line)}.ds-contender div{background:var(--raise);border-bottom:1px solid var(--line)}.ds-contender figcaption{padding:1rem;text-align:center}.ds-contender figcaption.is-winner{background:var(--changed);color:var(--on-changed)}"
     },
@@ -670,6 +675,9 @@
       "El contador es el protagonista de su escena: cuatro cifras gigantes en una cuadrícula de 2 por 2.",
       "En Navidad el borde lleva nieve, guirnalda, gorros y regalos con rojo y verde que existen solo para decorar.",
       "Un empate en el sorteo se resuelve en un duelo pixel a pantalla completa con la inicial de cada nombre sobre la cabeza y un solo ganador.",
+      "La arena de actividades usa herramientas pixeladas por tema. En el cierre, cada ganador aparece con su nombre y su puntaje.",
+      "En Vercel, el proyector y la vista previa leen por HTTP la misma versión del evento y las mismas marcas de tiempo. Si se abre una pantalla después de la animación de victoria, el servidor puede llevarla directamente al Top 5.",
+      "La vista de jugador comparte la paleta navideña, la guirnalda y la nieve de la sala. La página de entrada muestra el saldo y enlaza las apuestas de actividades cuando están disponibles.",
       "El contador se interrumpe de vez en cuando con pequeñas obras de teatro pixel (copa, pulso con ambulancia, zancudo, protesta, Claude morado, Papá Noel, clase) con tintes de personaje que solo existen dentro de sus dibujos.",
       "El carrusel horizontal muestra la actividad elegida por el servidor; las ruletas de jugadores siguen bajando. El leaderboard añade retratos y trofeos pixel a los tres primeros.",
       "Las actividades solo llegan a la sala cuando se transmiten; los resultados y el leaderboard muestran los puntos que decidió el operador."

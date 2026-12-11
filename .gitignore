@@ -4,5 +4,10 @@ data/
 .impeccable/live/
 .impeccable/build/
 .env
+.env.*
+!.env.example
+vercel-public/
+.vercel/
+supabase/.temp/
 *.log
 datos-locales/
