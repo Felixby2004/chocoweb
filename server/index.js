@@ -212,10 +212,12 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
   });
   app.post('/jugador/trivia', sameSitePost, express.json({ limit: '2kb' }), async (req, res) => {
     const identity = identityFor(req);
+    if (!identity?.sub) return res.status(401).json({ error: 'Vuelve a iniciar sesión con Google.' });
+    const receivedAt = Date.now();
     const { value } = await access((active) => {
-      const person = findPlayer(active, identity);
-      return person ? active.answerTrivia(person.id, req.body) : null;
-    }, { write: Boolean(identity?.sub) });
+      const person = active.institutionalPlayer(identity);
+      return person ? active.answerTrivia(person.id, req.body, receivedAt) : null;
+    }, { write: true });
     if (!value) return res.status(401).json({ error: 'Vuelve a iniciar sesión con Google.' });
     return res.json(value);
   });

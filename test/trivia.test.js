@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, CmdError } from '../server/store.js';
-import { TRIVIA_COURSES, TRIVIA_QUESTIONS } from '../public/js/trivia-data.js';
+import { TRIVIA_COURSES } from '../public/js/trivia-data.js';
+import { TRIVIA_QUESTIONS } from '../server/trivia-questions.js';
 import { TRIVIA_POINTS, triviaPointsFor } from '../public/js/shared.js';
 
 function makeStore(clock = { t: 1_000_000 }) {
@@ -48,8 +49,9 @@ test('Trivia asigna 20s a fáciles, 30s a medias y 40s a difíciles en modo auto
 });
 
 test('triviaPointsFor premia la rapidez dentro del rango configurado', () => {
-  assert.equal(triviaPointsFor(0, 20_000), TRIVIA_POINTS.max);
-  assert.equal(triviaPointsFor(20_000, 20_000), TRIVIA_POINTS.min);
+  assert.equal(triviaPointsFor(0, 20_000), 1000);
+  assert.equal(triviaPointsFor(10_000, 20_000), 750);
+  assert.equal(triviaPointsFor(20_000, 20_000), 500);
   assert.equal(triviaPointsFor(30_000, 20_000), TRIVIA_POINTS.min);
   assert.ok(triviaPointsFor(3_000, 20_000) > triviaPointsFor(12_000, 20_000));
 });
@@ -63,6 +65,7 @@ test('Trivia oculta la respuesta mientras está abierta y acredita puntos al rev
   store.apply('trivia.config', { durationSec: 20 });
   store.apply('trivia.start', { index: 0 });
   assert.equal(store.state.scene, 'trivia');
+  const { roundId } = store.state.trivia;
 
   // Pantalla pública y jugador no ven la respuesta correcta todavía
   const pubOpen = store.view({ control: false });
@@ -74,12 +77,12 @@ test('Trivia oculta la respuesta mientras está abierta y acredita puntos al rev
 
   // Ana responde rápido y bien; Beto responde más lento y bien; Carla falla
   clock.t += 2_000;
-  store.answerTrivia(ana.id, { choice: q0.answer });
-  assert.throws(() => store.answerTrivia(ana.id, { choice: wrong }), CmdError);
+  store.answerTrivia(ana.id, { choice: q0.answer, roundId });
+  assert.throws(() => store.answerTrivia(ana.id, { choice: wrong, roundId }), CmdError);
 
   clock.t += 10_000;
-  store.answerTrivia(beto.id, { choice: q0.answer });
-  store.answerTrivia(carla.id, { choice: wrong });
+  store.answerTrivia(beto.id, { choice: q0.answer, roundId });
+  store.answerTrivia(carla.id, { choice: wrong, roundId });
 
   assert.equal(store.view({ control: false }).trivia.answeredCount, 3);
 
@@ -94,12 +97,12 @@ test('Trivia oculta la respuesta mientras está abierta y acredita puntos al rev
   const betoPts = store.playerView(beto.id).trivia.myAnswer.earned;
   assert.ok(anaPts > betoPts && betoPts >= TRIVIA_POINTS.min && anaPts <= TRIVIA_POINTS.max);
   assert.equal(store.playerView(carla.id).trivia.myAnswer.earned, 0);
-  assert.equal(ana.points, anaPts);
-  assert.equal(beto.points, betoPts);
-  assert.equal(carla.points, 0);
-  assert.equal(store.playerView(ana.id).points, 1000 + anaPts);
-  assert.equal(store.playerView(beto.id).points, 1000 + betoPts);
-  assert.equal(store.playerView(carla.id).points, 1000);
+  assert.deepEqual(pubRev.trivia.ranking.map(({ points }) => points), [anaPts, betoPts, 0]);
+  for (const person of [ana, beto, carla]) {
+    assert.equal(person.points, 0);
+    assert.equal(store.playerView(person.id).points, 1000);
+  }
+  assert.equal(store.state.log.length, 0);
 });
 
 test('Trivia cierra y revela automáticamente al vencer el reloj', () => {
@@ -109,8 +112,9 @@ test('Trivia cierra y revela automáticamente al vencer el reloj', () => {
 
   store.apply('trivia.config', { durationSec: 15 });
   store.apply('trivia.start', { index: 1 });
+  const { roundId } = store.state.trivia;
   clock.t += 5_000;
-  store.answerTrivia(ana.id, { choice: q1.answer });
+  store.answerTrivia(ana.id, { choice: q1.answer, roundId });
 
   // Antes de vencer no cierra
   assert.equal(store.advanceDueTrivia(), false);
@@ -118,11 +122,11 @@ test('Trivia cierra y revela automáticamente al vencer el reloj', () => {
   clock.t += 10_000;
   assert.equal(store.advanceDueTrivia(), true);
   assert.equal(store.state.trivia.phase, 'revealed');
-  assert.ok(ana.points > 0);
-  assert.equal(store.playerView(ana.id).points, 1000 + ana.points);
+  assert.ok(store.playerView(ana.id).trivia.myScore.points > 0);
+  assert.equal(store.playerView(ana.id).points, 1000);
 
   // Ya no admite respuestas tras el cierre
-  assert.throws(() => store.answerTrivia(ana.id, { choice: q1.answer }), CmdError);
+  assert.throws(() => store.answerTrivia(ana.id, { choice: (q1.answer + 1) % 4, roundId }), /ya cerró/u);
 });
 
 test('Trivia soporta ranking, lobby y reinicio conservando duración', () => {
@@ -140,4 +144,16 @@ test('Trivia soporta ranking, lobby y reinicio conservando duración', () => {
   assert.equal(store.state.trivia.phase, 'idle');
   assert.equal(store.state.trivia.durationSec, 30);
   assert.deepEqual(store.state.trivia.played, []);
+});
+
+test('Trivia puede recibir respuestas en una pregunta abierta antes de agregar el identificador de ronda', () => {
+  const { store, clock } = makeStore();
+  store.apply('trivia.start', { index: 0 });
+  const oldState = structuredClone(store.state);
+  delete oldState.trivia.roundId;
+  const restored = new Store({ initialState: oldState, now: () => clock.t, timers: false });
+  const [ana] = restored.state.participants;
+  const { roundId } = restored.playerView(ana.id).trivia;
+  const answer = restored.answerTrivia(ana.id, { choice: TRIVIA_QUESTIONS[0].answer, roundId });
+  assert.equal(answer.trivia.answeredCount, 1);
 });

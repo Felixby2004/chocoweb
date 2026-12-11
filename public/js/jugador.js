@@ -2,6 +2,7 @@ import { $, html, mount, pad2 } from './dom.js';
 import { createNoel } from './noel.js';
 import { paletteAt, nightProgress, minuteOfDay } from './palette.js';
 import { TRIVIA_DIFFICULTY_LABEL, TRIVIA_OPTION_LETTERS } from './trivia-data.js';
+import { TRIVIA_POINTS } from './shared.js';
 
 const betsPage = location.pathname === '/jugador/apuestas';
 const triviaPage = location.pathname === '/jugador/trivia';
@@ -36,6 +37,7 @@ let retryIn = triviaPage ? 1200 : 2500;
 let lastRender = '';
 let lastTriviaRender = '';
 let lastTrivia = null;
+let triviaSubmissions = 0;
 let serverOffset = 0;
 const errorCode = new URLSearchParams(location.search).get('e');
 const errors = {
@@ -82,13 +84,13 @@ function render(state) {
 }
 
 function renderTrivia(state) {
-  $('#points').textContent = state.points.toLocaleString('es-PE');
   const tr = state.trivia;
   lastTrivia = tr;
   if (!tr) return;
   const key = JSON.stringify([
     tr.phase,
     tr.questionIndex,
+    tr.roundId,
     tr.endsAt,
     tr.myAnswer,
     tr.myScore,
@@ -103,8 +105,8 @@ function renderTrivia(state) {
 
   const q = tr.question;
   const scoreLine = tr.myScore?.answered
-    ? `Tu trivia: +${tr.myScore.points} pts · ${tr.myScore.correct}/${tr.myScore.answered} aciertos${tr.myScore.rank ? ` · puesto #${tr.myScore.rank}` : ''}`
-    : 'Responde rápido para sumar de 15 a 30 puntos por acierto.';
+    ? `${tr.myScore.points.toLocaleString('es-PE')} puntos de trivia · ${tr.myScore.correct}/${tr.myScore.answered} aciertos${tr.myScore.rank ? ` · puesto #${tr.myScore.rank}` : ''}`
+    : `Cada acierto suma hasta ${TRIVIA_POINTS.max.toLocaleString('es-PE')} puntos de trivia. Cuanto antes respondas, más puntos ganas.`;
 
   if (tr.phase === 'idle') {
     mount(triviaBox, html`
@@ -137,15 +139,15 @@ function renderTrivia(state) {
   const open = tr.phase === 'question';
   const revealed = tr.phase === 'revealed';
   const my = tr.myAnswer;
-  const canAnswer = open && !my;
   const leftSec = open && tr.endsAt ? Math.max(0, Math.ceil((tr.endsAt - (Date.now() + serverOffset)) / 1000)) : 0;
+  const canAnswer = open && leftSec > 0 && !my;
 
   let feedback = '';
   if (open && my) {
     feedback = `Elegiste ${TRIVIA_OPTION_LETTERS[my.choice]}. Esperando el cierre del tiempo…`;
   } else if (revealed) {
     const rightLetter = TRIVIA_OPTION_LETTERS[q.answer];
-    if (my?.correct) feedback = `¡Correcto! Sumaste +${my.earned} puntos a tu saldo.`;
+    if (my?.correct) feedback = `¡Correcto! Sumaste ${my.earned.toLocaleString('es-PE')} puntos de trivia.`;
     else if (my) feedback = `Incorrecto. Elegiste ${TRIVIA_OPTION_LETTERS[my.choice]}; la respuesta era ${rightLetter}.`;
     else feedback = `Tiempo agotado. La respuesta correcta era ${rightLetter}.`;
   }
@@ -167,7 +169,7 @@ function renderTrivia(state) {
             isCorrect ? 'is-correct' : '',
             isMine ? 'is-mine' : '',
           ].filter(Boolean).join(' ');
-          return html`<button type="button" class="${cls}" data-choice="${idx}" ${canAnswer ? '' : 'disabled'}>
+          return html`<button type="button" class="${cls}" data-choice="${idx}" data-round="${tr.roundId}" ${canAnswer ? '' : 'disabled'}>
             <span class="trivia-choice-letter">${TRIVIA_OPTION_LETTERS[idx]}</span>
             <span class="trivia-choice-text">${opt}</span>
           </button>`;
@@ -185,16 +187,18 @@ function updateTriviaClock() {
   const left = Math.max(0, Math.ceil((lastTrivia.endsAt - (Date.now() + serverOffset)) / 1000));
   el.textContent = `${left}s`;
   el.classList.toggle('is-urgent', left <= 5 && left > 0);
+  if (left === 0) for (const button of triviaBox.querySelectorAll('button[data-choice]')) button.disabled = true;
 }
 if (triviaPage) setInterval(updateTriviaClock, 250);
 
 async function refresh() {
   if (pending) return;
+  const beforeSubmission = triviaSubmissions;
   try {
     const params = new URLSearchParams(betsPage ? { vista: 'apuestas' } : triviaPage ? { vista: 'trivia' } : {});
     if (version !== null) params.set('version', version);
     const response = await fetch('/jugador/estado?' + params);
-    if (pending) return;
+    if (pending || beforeSubmission !== triviaSubmissions) return;
     if (!response.ok) throw new Error('No se pudo consultar el perfil.');
     retryIn = triviaPage ? 1200 : 2500;
     if (response.status === 204) {
@@ -205,6 +209,7 @@ async function refresh() {
       return;
     }
     const data = await response.json();
+    if (pending || beforeSubmission !== triviaSubmissions) return;
     if (data.look?.now > 0) serverOffset = data.look.now - Date.now();
     if (data.unavailable) retryIn = 12000;
     version = response.headers.get('X-Chocoweb-Version');
@@ -212,8 +217,8 @@ async function refresh() {
     $('#login').hidden = data.authenticated;
     $('#logout').hidden = !data.authenticated;
     const ready = data.authenticated;
-    const first = $('#balance').hidden;
-    $('#balance').hidden = !ready;
+    const first = $('#player-nav').hidden;
+    $('#balance').hidden = !ready || triviaPage;
     $('#player-nav').hidden = !ready;
     if (!data.authenticated) {
       markets.replaceChildren();
@@ -234,6 +239,7 @@ async function refresh() {
     }
     delete status.dataset.network;
   } catch {
+    if (pending || beforeSubmission !== triviaSubmissions) return;
     retryIn = 12000;
     status.dataset.network = '1';
     say('No pudimos cargar tus datos. Volveremos a intentarlo.', true);
@@ -270,23 +276,25 @@ triviaBox.addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-choice]');
   if (!button || button.disabled || pending) return;
   pending = true;
+  triviaSubmissions++;
   for (const btn of triviaBox.querySelectorAll('button[data-choice]')) btn.disabled = true;
   try {
     const response = await fetch('/jugador/trivia', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ choice: Number(button.dataset.choice) }),
+      body: JSON.stringify({ choice: Number(button.dataset.choice), roundId: Number(button.dataset.round) }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error ?? 'No se registró tu respuesta.');
     renderTrivia(data);
-    say('Respuesta enviada.');
+    say();
   } catch (error) {
     say(error.message, true);
     lastTriviaRender = '';
-    refresh();
+    version = null;
   } finally {
     pending = false;
+    if (!lastTriviaRender) await refresh();
   }
 });
 

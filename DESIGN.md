@@ -275,6 +275,8 @@ Al enviar el acceso de `/control`, el navegador vuelve al panel por `GET`. Si ha
 
 En **Música**, el campo **Subir canciones** está sobre la lista de la biblioteca. En **Premios Sistemas**, los controles de apuesta aparecen junto a la categoría seleccionada cuando está habilitada.
 
+En `/jugador/trivia`, la tarjeta muestra la pregunta, el reloj y cuatro opciones. Tras responder, la opción elegida queda marcada. Al cerrar se indica la opción correcta y cuántos puntos se sumaron al ranking de Trivia. El enlace «Volver al saldo» lleva al saldo general.
+
 Antes de iniciar sesión, el botón primario «Iniciar sesión con Google» se lee en VT323 (es texto que se lee, no que se juega), con «Entra con tu correo institucional» debajo. Un correo que no está en la lista de participantes ve un aviso en rojo de estado con el correo y qué hacer; el nombre de quien sí está aparece bajo «Mi saldo». El botón se muestra desde la primera carga, aunque los datos del evento tarden en llegar.
 
 ### Leaderboard

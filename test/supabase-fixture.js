@@ -48,8 +48,10 @@ export async function fakeSupabase({ data, delayWrites } = {}) {
       const filter = url.searchParams.get('or');
       if (filter && row && filter.includes('(version.neq.' + row.version + ',')) {
         const draw = row.data.draw;
+        const trivia = row.data.trivia;
         const due = (row.data.scene === 'sorteo' && draw?.phase === 'result' && draw.result.advanceAt <= Date.now()) ||
-          (row.data.scene === 'premios' && row.data.prizeRevealAt <= Date.now() && filter.includes('data->prizeRevealAt.lte.'));
+          (row.data.scene === 'premios' && row.data.prizeRevealAt <= Date.now() && filter.includes('data->prizeRevealAt.lte.')) ||
+          (trivia?.phase === 'question' && trivia.endsAt <= Date.now() && filter.includes('and(data->trivia->>phase.eq.question,data->trivia->endsAt.lte.'));
         if (!due) return reply([]);
       }
       return reply(row ? [{ version: row.version, data: row.data }] : []);

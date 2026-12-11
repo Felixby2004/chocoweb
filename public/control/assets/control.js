@@ -2,7 +2,7 @@ import { connect } from '/js/socket.js';
 import { prizeImageUrl } from '/js/prize-display.js';
 import { $, $$, html, mount, dayText, split, pad2, toLocalInput, esc, activityIcon } from '/js/dom.js';
 import { SONG_FADE, SONG_LIST, SONG_LOW, SONG_RATES, SONG_UPLOAD_LIMIT, SONG_UPLOAD_TYPES, formatTime, parseTime, songNow, songTitle, songUrl } from '/js/song.js';
-import { SCENES, SCENE_LABEL, SPIN, DUELS, DUEL_KINDS, DUEL, FIGHT_STYLES, FIGHT_STYLE_KEYS, DEFAULT_POINTS_BY_PLACE, ACTIVITY_ICONS, ACTIVITY_ICON_KEYS, normalizeActivityIcon, activityTypeKey, activityTypeLabel, hex, modeText, playersSettleMs, teamLetter, secondsUntil, triviaDurationFor } from '/js/shared.js';
+import { SCENES, SCENE_LABEL, SPIN, DUELS, DUEL_KINDS, DUEL, FIGHT_STYLES, FIGHT_STYLE_KEYS, DEFAULT_POINTS_BY_PLACE, ACTIVITY_ICONS, ACTIVITY_ICON_KEYS, normalizeActivityIcon, activityTypeKey, activityTypeLabel, hex, modeText, playersSettleMs, teamLetter, secondsUntil, triviaDurationFor, TRIVIA_POINTS } from '/js/shared.js';
 import { TRIVIA_COURSES, TRIVIA_DIFFICULTY_LABEL, TRIVIA_OPTION_LETTERS } from '/js/trivia-data.js';
 
 const TABS = [
@@ -980,7 +980,7 @@ function panelTrivia() {
             ${[15, 20, 30, 40, 45].map((sec) => html`<option value="${sec}" ${tr.durationMode === 'fixed' && tr.durationSec === sec ? 'selected' : ''}>Fijo: ${sec} segundos</option>`)}
           </select>
         </label>
-        <p class="help">Fáciles: 20s · Medias: 30s · Difíciles: 40s. Cada acierto suma de 15 a 30 puntos según rapidez.</p>
+        <p class="help">Fáciles 20 s · Medias 30 s · Difíciles 40 s. Cada acierto suma hasta ${TRIVIA_POINTS.max.toLocaleString('es-PE')} puntos en el ranking de Trivia, según la rapidez.</p>
       </div>
     </section>
 

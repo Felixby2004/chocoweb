@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import { createApp } from '../server/index.js';
 import { createPlayerAuth, PLAYER_COOKIE } from '../server/player-auth.js';
 import { createSupabase } from '../server/supabase.js';
+import { TRIVIA_QUESTIONS } from '../server/trivia-questions.js';
 import { fakeSupabase } from './supabase-fixture.js';
 import { fixtureStore } from './fixtures.js';
 
@@ -92,6 +93,54 @@ test('una canción subida desde Control queda disponible y reproducible en otra 
   assert.deepEqual(Buffer.from(await (await second.get('/musica-fondo/' + track.name)).arrayBuffer()), audio);
   assert.equal((await second.command('song.play', { track: track.name })).status, 200);
   assert.equal(fixture.row.data.song.track, track.name);
+});
+
+test('el jugador envía una respuesta y la consulta por versión revela la trivia al cerrar', async (t) => {
+  const fixture = await fakeSupabase({ delayWrites: true });
+  t.after(fixture.close);
+  const control = await boot(t, fixture);
+  const player = await boot(t, fixture);
+  const auth = createPlayerAuth({ secret });
+  const session = PLAYER_COOKIE + '=' + auth.issue({ sub: 'trivia-ana', email: 'ana@unitru.edu.pe', name: 'Ana Torres' });
+  const path = '/jugador/estado?vista=trivia';
+  assert.equal((await player.post('/jugador/trivia', { choice: 2 })).status, 401);
+  assert.equal((await player.get(path, session)).status, 200);
+  assert.equal((await control.command('trivia.start', { index: 0 })).status, 200);
+
+  const open = await (await player.get(path, session)).json();
+  assert.equal(open.trivia.question.answer, undefined);
+  const choice = TRIVIA_QUESTIONS[0].answer;
+  const question = { choice, roundId: open.trivia.roundId };
+  const replies = await Promise.all([
+    player.post('/jugador/trivia', question, session),
+    control.post('/jugador/trivia', question, session),
+  ]);
+  for (const reply of replies) {
+    assert.equal(reply.status, 200);
+    const accepted = await reply.json();
+    assert.equal(accepted.trivia.myAnswer.choice, choice);
+    assert.equal(accepted.trivia.question.answer, undefined);
+  }
+  assert.equal((await player.post('/jugador/trivia', { ...question, choice: (choice + 1) % 4 }, session)).status, 400);
+
+  const live = await player.get(path, session);
+  const versioned = path + '&version=' + live.headers.get('X-Chocoweb-Version');
+  assert.equal((await player.get(versioned, session)).status, 204);
+  fixture.row.data.trivia.endsAt = Date.now() - 1;
+  const scored = await player.get(versioned, session);
+  assert.equal(scored.status, 200);
+  const { trivia, points } = await scored.json();
+  assert.equal(trivia.phase, 'revealed');
+  assert.equal(trivia.myScore.answered, 1);
+  assert.equal(trivia.myAnswer.correct, true);
+  assert.ok(trivia.myScore.points >= 500 && trivia.myScore.points <= 1000);
+  assert.equal(points, 1000);
+  assert.equal((await player.get(path + '&version=' + scored.headers.get('X-Chocoweb-Version'), session)).status, 204);
+
+  assert.equal((await control.command('trivia.start', { index: 0 })).status, 200);
+  assert.equal((await player.post('/jugador/trivia', question, session)).status, 400);
+  assert.equal((await (await player.get(path, session)).json()).trivia.myAnswer, null);
+  assert.doesNotMatch(await (await player.get('/js/trivia-data.js')).text(), /TRIVIA_QUESTIONS|\banswer:/u);
 });
 
 test('instancias distintas comparten las escenas, el resultado y el Top 5', async (t) => {

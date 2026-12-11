@@ -150,6 +150,12 @@ Este ensayo corre en la misma computadora, sin desplegar la aplicación. Para co
 
 En **Actividades**, confirma a los participantes o publica una actividad abierta y pulsa **Abrir apuestas**. En **Premios Sistemas**, elige una de las diez categorías habilitadas con sus dos finalistas y pulsa **Abrir apuestas**. Pueden coexistir una ronda de actividad y varias categorías. Al iniciar el redoble se cierran las apuestas de esa categoría. Al revelar al ganador o cerrar una actividad, la app devuelve la apuesta a quienes acertaron y les reparte el pozo de los perdedores en proporción a lo apostado. Cancelar una ronda devuelve los puntos.
 
+## Trivia en vivo
+
+En **Control → Trivia**, lanza una pregunta y pide a los participantes que abran `/jugador/trivia` con su cuenta institucional. Cada persona puede elegir una opción antes de que cierre el reloj. La pantalla muestra la respuesta correcta cuando se agota el tiempo o el operador pulsa **Revelar respuesta ahora**.
+
+Cada acierto suma entre 500 y 1.000 puntos al ranking de Trivia según el tiempo de respuesta. Los fallos y las preguntas sin responder valen cero. El saldo general y las apuestas se gestionan aparte.
+
 ## Limpiar y restaurar datos de prueba
 
 Con el servidor apagado, `node scripts/datos-locales.js limpiar` crea un respaldo completo de `state.json` en `DATA_DIR/respaldos`. Después retira participantes, puntajes, rondas e itinerario y deja el contador sin fecha. Conserva el catálogo de actividades, los premios y las fotos guardadas. `node scripts/datos-locales.js restaurar estado-….json` repone el estado de un respaldo por su nombre. Las fotos se guardan en `DATA_DIR/premios-img` y la limpieza las conserva.

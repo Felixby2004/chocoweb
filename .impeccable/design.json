@@ -702,6 +702,7 @@
       "En Vercel, el proyector y la vista previa leen por HTTP la misma versión del evento y las mismas marcas de tiempo. Si se abre una pantalla después de la animación de victoria, el servidor puede llevarla directamente al Top 5.",
       "Al enviar el acceso de /control, el navegador vuelve al panel por GET. Si hay un error de acceso o la base de datos no responde, el aviso aparece en el mismo formulario.",
       "La vista de jugador comparte la paleta navideña, la guirnalda y la nieve de la sala. El saldo muestra el nombre institucional y enlaza a las apuestas de actividades y premios. En Apuestas, un aviso indica si no hay una ronda en curso.",
+      "En Trivia, la tarjeta del jugador muestra el reloj y las opciones, marca la elegida y presenta el resultado al cerrar. El puntaje de la tarjeta pertenece al ranking de Trivia.",
       "En Música, el campo Subir canciones está sobre la biblioteca. En Premios Sistemas, los controles de apuesta aparecen junto a la categoría seleccionada cuando está habilitada.",
       "El botón primario Iniciar sesión con Google usa Press Start 2P y muestra debajo Entra con tu correo UNITRU en VT323. Aparece desde la primera carga.",
       "El contador se interrumpe de vez en cuando con pequeñas obras de teatro pixel (copa, pulso con ambulancia, zancudo, protesta, Claude morado, Papá Noel, clase) con tintes de personaje que solo existen dentro de sus dibujos.",

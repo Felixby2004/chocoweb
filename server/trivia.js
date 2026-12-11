@@ -2,7 +2,7 @@
 // El servidor oculta `answer` a /pantalla y /jugador mientras la pregunta está abierta.
 
 import { TRIVIA_TIMING, triviaDurationFor, triviaPointsFor } from '../public/js/shared.js';
-import { TRIVIA_QUESTIONS } from '../public/js/trivia-data.js';
+import { TRIVIA_QUESTIONS } from './trivia-questions.js';
 
 export const TRIVIA_PHASES = ['idle', 'question', 'revealed', 'podium'];
 
@@ -11,6 +11,7 @@ export function initialTrivia(durationSec = TRIVIA_TIMING.defaultSec, durationMo
   return {
     phase: 'idle',
     questionIndex: -1,
+    roundId: null,
     durationMode: durationMode === 'fixed' ? 'fixed' : 'auto',
     durationSec: sec,
     startedAt: null,
@@ -64,6 +65,7 @@ export function normalizeTrivia(raw) {
   const normalized = {
     phase,
     questionIndex,
+    roundId: Number.isSafeInteger(raw.roundId) ? raw.roundId : Number.isSafeInteger(raw.startedAt) ? raw.startedAt : null,
     durationMode: raw.durationMode === 'fixed' ? 'fixed' : 'auto',
     durationSec: clampDuration(raw.durationSec),
     startedAt: Number.isFinite(raw.startedAt) ? Math.trunc(raw.startedAt) : null,
@@ -112,11 +114,10 @@ export function nextUnplayedIndex(trivia) {
 export function scoreTriviaQuestion(trivia, participants, now) {
   const idx = trivia.questionIndex;
   const q = TRIVIA_QUESTIONS[idx];
-  if (!q) return { grants: [], result: null };
+  if (!q) return;
   const byId = new Map(participants.map((p) => [String(p.id), p]));
   const durationMs = Math.max(1000, (trivia.endsAt && trivia.startedAt ? trivia.endsAt - trivia.startedAt : trivia.durationSec * 1000));
   const counts = [0, 0, 0, 0];
-  const grants = [];
   const winners = [];
   let total = 0;
 
@@ -133,7 +134,6 @@ export function scoreTriviaQuestion(trivia, participants, now) {
       entry.earned = pts;
       score.points += pts;
       score.correct += 1;
-      grants.push({ participantId: person.id, delta: pts });
       winners.push({ id: person.id, name: person.name, points: pts, ms: elapsed });
     } else {
       entry.earned = 0;
@@ -157,7 +157,6 @@ export function scoreTriviaQuestion(trivia, participants, now) {
   trivia.lastResult = result;
   trivia.phase = 'revealed';
   trivia.endsAt = now;
-  return { grants, result, question: q };
 }
 
 function serializeQuestion(q, includeAnswer) {
@@ -212,6 +211,7 @@ export function triviaPlayerView(trivia, participantId, participants) {
   return {
     phase: trivia.phase,
     questionIndex: trivia.questionIndex,
+    roundId: trivia.roundId,
     totalQuestions: TRIVIA_QUESTIONS.length,
     durationMode: trivia.durationMode ?? 'auto',
     durationSec: trivia.durationSec,

@@ -60,6 +60,7 @@ FINISH: "unreviewed and undocumented is unfinished; this build ends with the fin
 - Premios Sistemas: al elegir una categoría se proyectan las dos fotos sobre el fondo de la sala, con los nombres debajo. El servidor conserva el orden para que `/pantalla` y la vista previa coincidan. Cada sticker acompaña a su foto y conserva un cuadro fijo con movimiento reducido o en la vista previa. El botón superior revela al ganador con su nombre en ámbar.
 - «A la pareja del año» lleva corazones pixelados sobre ciruela oscuro y «Al borracho del año» lleva jarras pixeladas sobre marrón oscuro. El fondo aparece desde el versus hasta el resultado.
 - En Confesiones, Claude lee papelitos de colores, reacciona con gestos y los tira a la papelera. El operador abre la escena desde `/control` y la lectura de las confesiones se hace en persona. La vista previa y el movimiento reducido muestran una pose fija de lectura.
+- En Trivia, la sala ve la pregunta y el reloj compartido con `/jugador/trivia`. Al cierre aparece la opción correcta. El ranking de Trivia ordena los puntos que cada persona ganó según la rapidez de sus aciertos.
 
 ## Ronda 7 (pedida por el usuario)
 

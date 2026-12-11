@@ -46,6 +46,7 @@ Confirmado:
 - Premios Sistemas conserva las 37 categorías iniciales, ganadores y segundos puestos. Desde el panel se puede subir una foto y un sticker opcional por finalista. Al elegir la categoría, se proyectan ambas composiciones con sus nombres, en orden aleatorio. El botón superior inicia el redoble sincronizado y revela al ganador. «A la pareja del año» y «Al borracho del año» tienen fondos propios.
 - El operador proyecta Confesiones durante la dinámica presencial. Claude lee papelitos de colores, reacciona con gestos al azar y los tira a una papelera. Las confesiones se leen en la sala.
 - El operador puede abrir apuestas para las actividades y las diez categorías indicadas para el evento. Las rondas de premios se cierran al iniciar su redoble y se liquidan al revelar el resultado.
+- En Trivia, el operador proyecta las preguntas y cada participante responde desde `/jugador/trivia`. Un acierto suma de 500 a 1.000 puntos al ranking de Trivia según la rapidez. Los errores y las preguntas sin respuesta valen cero.
 - El operador sube la música de fondo desde `/control`. En Vercel, Supabase Storage conserva los archivos y permite volver a usarlos después de otro despliegue.
 - Interfaz en español.
 

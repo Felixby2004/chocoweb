@@ -68,7 +68,8 @@ export function createSupabase({ url, key, fetcher = fetch } = {}) {
     const params = { id: 'eq.1', select: 'version,data' };
     if (Number.isSafeInteger(knownVersion)) {
       const now = Date.now();
-      params.or = `(version.neq.${knownVersion},advance_at.lte.${now},data->prizeRevealAt.lte.${now})`;
+      const dueTrivia = `and(data->trivia->>phase.eq.question,data->trivia->endsAt.lte.${now})`;
+      params.or = `(version.neq.${knownVersion},advance_at.lte.${now},data->prizeRevealAt.lte.${now},${dueTrivia})`;
     }
     const [row] = await (await request(pathFor(params))).json();
     return row ?? null;

@@ -37,7 +37,7 @@ export const PRIZE_TIMING = { roll: 5000, victory: 2400, entrance: 440, cueLag: 
 export const CONFESSION_TIMING = { step: 80, pick: 800, react: 2160, toss: 3520, land: 4160, cycle: 4800 };
 export const TRIVIA_TIMING = { defaultSec: 20, minSec: 10, maxSec: 60 };
 export const TRIVIA_DURATION_BY_DIFFICULTY = { facil: 20, media: 30, dificil: 40 };
-export const TRIVIA_POINTS = { min: 15, max: 30 };
+export const TRIVIA_POINTS = { min: 500, max: 1000 };
 
 export function triviaDurationFor(difficulty) {
   return TRIVIA_DURATION_BY_DIFFICULTY[difficulty] ?? TRIVIA_TIMING.defaultSec;

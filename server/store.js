@@ -9,7 +9,7 @@ import { activeMarket, finishMarket, gameOptions, isActiveMarket, marketSummary,
 import { parseRoster } from './roster.js';
 import { listTracks, uniqueTrackName } from './music.js';
 import { SONG_RATE, SONG_SEEK_MAX, SONG_STATUSES, SONG_TRACKS_MAX, buildQueue, formatTime, quietSong, songNow } from '../public/js/song.js';
-import { TRIVIA_QUESTIONS } from '../public/js/trivia-data.js';
+import { TRIVIA_QUESTIONS } from './trivia-questions.js';
 import { clampDuration, initialTrivia, nextUnplayedIndex, normalizeTrivia, scoreTriviaQuestion, triviaPlayerView, triviaPublicView } from './trivia.js';
 
 export class CmdError extends Error {}
@@ -413,10 +413,7 @@ export class Store extends EventEmitter {
   revealTrivia() {
     const trivia = this.state.trivia;
     if (!trivia || trivia.phase !== 'question') return false;
-    const { grants, question } = scoreTriviaQuestion(trivia, this.state.participants, this.now());
-    if (grants.length && question) {
-      this.award(grants, `Trivia P${trivia.questionIndex + 1}: ${question.course}`, 'trivia', { questionId: question.id });
-    }
+    scoreTriviaQuestion(trivia, this.state.participants, this.now());
     return true;
   }
 
@@ -533,16 +530,19 @@ export class Store extends EventEmitter {
     };
   }
 
-  answerTrivia(participantId, { choice } = {}) {
+  answerTrivia(participantId, { choice, roundId } = {}, receivedAt = this.now()) {
     this.advanceDueTrivia();
     const person = this.state.participants.find((p) => p.id === participantId);
     const trivia = this.state.trivia;
     if (!person) throw new CmdError('Vuelve a iniciar sesión con Google.');
-    if (!trivia || trivia.phase !== 'question') throw new CmdError('No hay una pregunta abierta en este momento.');
+    if (trivia.roundId === null) throw new CmdError('No hay una pregunta abierta en este momento.');
+    if (roundId !== trivia.roundId) throw new CmdError('La pregunta cambió. Elige una opción de la pregunta actual.');
     if (!Number.isInteger(choice) || choice < 0 || choice > 3) throw new CmdError('Elige una alternativa válida (A, B, C o D).');
     const key = String(participantId);
+    if (trivia.answers[key]?.choice === choice) return this.playerView(participantId);
+    if (trivia.phase !== 'question' || receivedAt >= trivia.endsAt) throw new CmdError('La pregunta ya cerró.');
     if (trivia.answers[key]) throw new CmdError('Ya enviaste tu respuesta para esta pregunta.');
-    trivia.answers[key] = { choice, at: this.now() };
+    trivia.answers[key] = { choice, at: receivedAt };
     this.#changed();
     return this.playerView(participantId);
   }
@@ -1489,6 +1489,7 @@ const COMMANDS = {
     const sec = trivia.durationMode === 'fixed' ? trivia.durationSec : triviaDurationFor(q.difficulty);
     const now = this.now();
     trivia.questionIndex = target;
+    trivia.roundId = this.state.rev + 1;
     trivia.phase = 'question';
     trivia.startedAt = now;
     trivia.endsAt = now + sec * 1000;
