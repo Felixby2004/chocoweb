@@ -382,6 +382,8 @@ function panelSorteo() {
   const { games, participants, settings, draw: d, draft } = state;
   const present = participants.filter((p) => p.present);
   const gamesLeft = games.filter((g) => !g.played).length;
+  const playedCount = participants.filter((p) => p.played).length;
+  const canResetDraw = gamesLeft < games.length || playedCount > 0 || state.lastGameId !== null;
   const selected = games.find((g) => String(g.id) === String(ui.gameSel));
   const activity = d?.game ?? (draft ? games.find((g) => g.id === draft.gameId) : null);
   const now = sock.now();
@@ -412,7 +414,10 @@ function panelSorteo() {
     : '';
 
   return html`${head('Actividades', 'sorteo')}
-    <p class="pool activity-stats"><span>${present.length} presentes</span><span>${participants.filter((p) => p.played).length} ya participaron</span><span>${games.length} actividades · ${gamesLeft} sin jugar</span></p>
+    <div class="toolbar">
+      <p class="pool activity-stats"><span>${present.length} presentes</span><span>${playedCount} ya participaron</span><span>${games.length} actividades · ${gamesLeft} sin jugar</span></p>
+      <button class="btn btn-quiet" type="button" data-act="draw-reset-played" ${canResetDraw ? '' : 'disabled'}>Reiniciar actividades / sorteo</button>
+    </div>
     <div class="section activity-preparation">
       <h3>Preparar sorteo</h3>
       <div class="pick">
@@ -1268,6 +1273,7 @@ document.addEventListener('click', async (e) => {
     case 'draw-tie': return void (await run('draw.players', { tie: true, duel: ui.duelSel === 'random' ? undefined : ui.duelSel }, 'Sorteando jugadores con desempate en la sala.'));
     case 'draw-close': return void (await run('draw.close', {}, 'Sorteo cerrado.'));
     case 'draw-cancel': return void (await run('draw.cancel', {}, 'Actividad cancelada.'));
+    case 'draw-reset-played': return void (await run('draw.resetPlayed', {}, 'Actividades y participantes disponibles para volver a sortear.'));
     case 'draw-redraw': {
       const gameId = ui.gameSel === 'random' ? null : Number(ui.gameSel);
       return void (await run('draw.redraw', { gameId }, 'Nueva actividad preparada en privado.'));

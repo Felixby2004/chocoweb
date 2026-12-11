@@ -612,6 +612,33 @@ test('la regla opcional evita solo la inmediata anterior, al sortear y al prepar
   assert.equal(s.state.lastGameId, null, 'reiniciar los puntajes olvida la última');
 });
 
+test('reiniciar el sorteo permite repetir una actividad y sus participantes conservando el resultado', () => {
+  const s = fresh();
+  for (const person of s.state.participants.slice(4)) person.present = false;
+  s.apply('settings.set', { avoidLastGame: true, avoidRepeatPlayers: true });
+  s.apply('draw.game', { gameId: 'random' });
+  s.apply('draw.players');
+  const { game, players } = s.state.draw;
+  s.apply('draw.winner', { type: 'player', participantId: players[0].participantId });
+  const before = structuredClone(s.state);
+  assert.equal(s.state.games.find((item) => item.id === game.id).played, true);
+  assert.equal(s.state.participants.filter((person) => person.played).length, 4);
+
+  s.apply('draw.resetPlayed');
+  assert.equal(s.state.lastGameId, null);
+  assert.deepEqual(s.state.games, before.games.map((item) => ({ ...item, played: false })));
+  assert.deepEqual(s.state.participants, before.participants.map((person) => ({ ...person, played: false })));
+  assert.deepEqual(s.state.draw, before.draw);
+  assert.deepEqual(s.state.log, before.log);
+  assert.deepEqual(s.state.settings, before.settings);
+
+  s.apply('draw.prepare', { gameId: 'random' });
+  assert.equal(s.state.draft.gameId, game.id);
+  s.apply('scene.set', { scene: 'sorteo' });
+  s.apply('draw.players');
+  assert.deepEqual(s.state.draw.players, players);
+});
+
 test('un estado viejo con la regla de no repetir jugadas se limpia sin cambiar el azar', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
   const saved = fixtureStore({ dir, rng: () => 0 });

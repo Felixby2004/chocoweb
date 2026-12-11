@@ -69,6 +69,10 @@ const int = (v, min, max, fallback) => {
 };
 const bool = (v) => v === true;
 
+function clearPlayed(items) {
+  for (const item of items) item.played = false;
+}
+
 function cancelGameMarket(state, roundId) {
   finishMarket(state, activeMarket(state, 'game', roundId));
 }
@@ -839,7 +843,7 @@ const COMMANDS = {
   },
 
   'participants.resetPlayed'() {
-    this.state.participants.forEach((p) => (p.played = false));
+    clearPlayed(this.state.participants);
   },
 
   'games.set'({ games }) {
@@ -886,7 +890,7 @@ const COMMANDS = {
   },
 
   'games.resetPlayed'() {
-    this.state.games.forEach((g) => (g.played = false));
+    clearPlayed(this.state.games);
   },
 
   'settings.set'(p) {
@@ -910,6 +914,12 @@ const COMMANDS = {
       s.nightFrom = from;
       s.nightTo = to;
     }
+  },
+
+  'draw.resetPlayed'() {
+    clearPlayed(this.state.games);
+    clearPlayed(this.state.participants);
+    this.state.lastGameId = null;
   },
 
   // Paso 1: sale la ruleta del juego.

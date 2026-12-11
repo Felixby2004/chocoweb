@@ -708,6 +708,7 @@
       "El contador se interrumpe de vez en cuando con pequeñas obras de teatro pixel (copa, pulso con ambulancia, zancudo, protesta, Claude morado, Papá Noel, clase) con tintes de personaje que solo existen dentro de sus dibujos.",
       "El carrusel horizontal muestra la actividad elegida por el servidor; las ruletas de jugadores siguen bajando. El leaderboard añade retratos y trofeos pixel a los tres primeros.",
       "Las actividades solo llegan a la sala cuando se transmiten; los resultados y el leaderboard muestran los puntos que decidió el operador.",
+      "El botón secundario Reiniciar actividades / sorteo está junto a los contadores de participación en /control y limpia las marcas del ensayo.",
       "La música de fondo no se corta nunca en seco: entre dos canciones hay un fundido de 2 segundos, al terminar una actividad baja de volumen despacio, y /control la maneja con barras de nivel cuadradas (volumen y posición)."
     ],
     "rules": [

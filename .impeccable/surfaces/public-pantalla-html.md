@@ -87,6 +87,7 @@ Pedido: «los colores principales sean los de navidad. Pero que sean oscuros» p
 - El estado `por sortear` es un chip de borde discontinuo que late; no usa el token `changed`. El ámbar del byte cambiado sigue reservado para lo que cambió. Con movimiento reducido no laten la etiqueta ni el botón **Iniciar actividad**.
 - En `/control`, el bloque actual se mueve con los botones, el vínculo se edita en **Datos > Itinerario** y **Iniciar actividad** deja la actividad elegida en la pestaña Sorteo. El operador decide cuándo sortearla.
 - Las actividades se preparan en privado y solo aparecen al confirmar **Mostrar en pantalla > Actividades / Sorteo**. Las de participación abierta requieren además la acción explícita **Publicar actividad**.
+- En Actividades, **Reiniciar actividades / sorteo** limpia las marcas de jugado y vuelve a habilitar la última actividad para el próximo sorteo al azar.
 - El leaderboard muestra los puestos configurados y los puntos; en `/control` se puede consultar el historial por participante, ajustar puntos con motivo y deshacer movimientos o un cierre.
 
 ## Ronda 10 (pedida por el usuario): estilo del sorteo, iconos y leaderboard

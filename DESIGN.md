@@ -263,6 +263,8 @@ Título en Press Start 2P y fecha en VT323. Cada fila lleva hora, bloque y una e
 ### Actividades y resultados
 El borrador de una actividad vive solo en `/control`. Al transmitirlo, un carrusel horizontal centra la tarjeta que eligió el servidor. Los tipos se distinguen con chips y acentos de color, y las ruletas de jugadores bajan en vertical. Volver a sortear un cupo mueve solo su columna. El formulario muestra las cantidades de equipo únicamente cuando se elige ese formato.
 
+El botón secundario «Reiniciar actividades / sorteo» va junto a los contadores de participación. Sirve para volver a sortear actividades y participantes de un ensayo. Los contadores se actualizan al guardar el reinicio.
+
 La arena mantiene los sprites de píxel, con herramientas y movimientos según el nombre o el icono de la actividad. En la victoria, los demás personajes salen despedidos y los ganadores ocupan el centro. Cada integrante de un equipo aparece con su nombre y sus puntos en ámbar. Una tabla breve de puestos precede al Top 5 individual. El servidor marca los tiempos y el cambio de escena. La vista previa y el movimiento reducido muestran el resultado sin animación.
 
 En Vercel, el proyector y la vista previa leen por HTTP la misma versión del evento y las mismas marcas de tiempo. Si se abre una pantalla después de la animación de victoria, el servidor puede llevarla directamente al Top 5.
