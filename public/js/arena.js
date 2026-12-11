@@ -146,6 +146,21 @@ export function createArena({ game, players = [], style = 'espadas', preview = f
   };
   const cfg = STYLE_CFG[fightStyle];
 
+  function spawnBurst(count = 14, spread = 12, colors = ['var(--changed)', 'var(--noel-red)', 'var(--gold)', 'var(--ink)']) {
+    if (stopped || preview) return;
+    for (let k = 0; k < count; k++) {
+      const sp = document.createElement('span');
+      sp.className = 'arena-spark';
+      sp.style.background = colors[k % colors.length];
+      const angle = (Math.PI * 2 * k) / count + (Math.random() - 0.5) * 0.45;
+      const dist = 4 + Math.random() * spread;
+      sp.style.setProperty('--sx', `${(Math.cos(angle) * dist).toFixed(1)}`);
+      sp.style.setProperty('--sy', `${(Math.sin(angle) * dist).toFixed(1)}`);
+      el.append(sp);
+      later(520, () => sp.remove());
+    }
+  }
+
   function spawnEffect(dir) {
     if (cfg.effect === 'slash') {
       const slash = document.createElement('span');

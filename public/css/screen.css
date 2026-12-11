@@ -542,6 +542,7 @@ html.is-reduced .sc-itinerario .it-progress i {
   font-family: var(--font-game);
   font-size: calc(var(--u) * 1.6);
   color: var(--ink-2);
+  margin-bottom: calc(var(--u) * 3.2);
 }
 .arena-team__row,
 .arena-ffa {
