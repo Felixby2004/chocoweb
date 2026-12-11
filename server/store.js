@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { SCENES, MAX_SLOTS, DUEL_KINDS, slotsOf, normalizeActivityIcon } from '../public/js/shared.js';
+import { SCENES, MAX_SLOTS, DUEL_KINDS, FIGHT_STYLE_KEYS, DEFAULT_POINTS_BY_PLACE, slotsOf, normalizeActivityIcon } from '../public/js/shared.js';
 import { THEMES, DEFAULT_FROM, DEFAULT_TO, toMinutes } from '../public/js/palette.js';
 import { DrawError, pickGame, pickDraw, DUEL_CHANCE, secureRng } from './draw.js';
 
@@ -107,16 +107,21 @@ function seedState(now = Date.now()) {
     },
     participants,
     games: [
-      { id: 1, name: 'Mecanografía a contrarreloj', type: 'juego', icon: 'keyboard', desc: '', format: 'draw', mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 3, pointsByPlace: [3], participationPoints: 0, durationMin: 0, materials: '', played: false },
-      { id: 2, name: 'Depura el código', type: 'juego', icon: 'bug', desc: '', format: 'draw', mode: 'teams', players: 6, teams: 2, perTeam: 3, points: 2, pointsByPlace: [2], participationPoints: 0, durationMin: 0, materials: '', played: false },
-      { id: 3, name: 'Adivina el output', type: 'reto', icon: 'terminal', desc: '', format: 'draw', mode: 'ffa', players: 5, teams: 2, perTeam: 2, points: 2, pointsByPlace: [2], participationPoints: 0, durationMin: 0, materials: '', played: false },
-      { id: 4, name: 'Pictionary de tecnología', type: 'juego', icon: 'brush', desc: '', format: 'draw', mode: 'teams', players: 6, teams: 3, perTeam: 2, points: 2, pointsByPlace: [2], participationPoints: 0, durationMin: 0, materials: '', played: false },
-      { id: 5, name: 'Preguntas de redes', type: 'reto', icon: 'network', desc: '', format: 'draw', mode: 'ffa', players: 3, teams: 2, perTeam: 2, points: 3, pointsByPlace: [3], participationPoints: 0, durationMin: 0, materials: '', played: false },
+      { id: 1, name: 'Mecanografía a contrarreloj', type: 'juego', icon: 'keyboard', desc: 'Escribe el fragmento sin errores antes que los demás.', format: 'draw', mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0, durationMin: 10, materials: '', played: false },
+      { id: 2, name: 'Depura el código', type: 'juego', icon: 'bug', desc: 'Encuentra y corrige los errores en el código.', format: 'draw', mode: 'teams', players: 6, teams: 2, perTeam: 3, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0, durationMin: 15, materials: '', played: false },
+      { id: 3, name: 'Adivina el output', type: 'reto', icon: 'terminal', desc: 'Predice qué imprime el programa sin ejecutarlo.', format: 'draw', mode: 'ffa', players: 5, teams: 2, perTeam: 2, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0, durationMin: 12, materials: '', played: false },
+      { id: 4, name: 'Pictionary de tecnología', type: 'juego', icon: 'brush', desc: 'Dibuja conceptos de sistemas en la pizarra.', format: 'draw', mode: 'teams', players: 6, teams: 3, perTeam: 2, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0, durationMin: 15, materials: 'Pizarra y plumones', played: false },
+      { id: 5, name: 'Preguntas de redes', type: 'reto', icon: 'network', desc: 'Responde rápido sobre protocolos, puertos y rutas.', format: 'draw', mode: 'ffa', players: 3, teams: 2, perTeam: 2, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0, durationMin: 10, materials: '', played: false },
+      { id: 6, name: 'Mímica Tech', type: 'dinamica', icon: 'mask', desc: 'Actúa un término de TI sin hablar.', format: 'open', mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 1, durationMin: 12, materials: '', played: false },
+      { id: 7, name: 'Torre de Regalos', type: 'juego', icon: 'gift', desc: 'Equipos apilan la torre más alta sin que caiga.', format: 'draw', mode: 'teams', players: 6, teams: 2, perTeam: 3, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0, durationMin: 15, materials: 'Cajas navideñas', played: false },
+      { id: 8, name: 'Speedrun de Atajos', type: 'reto', icon: 'bolt', desc: 'Resuelve tareas usando solo el teclado.', format: 'draw', mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0, durationMin: 10, materials: '', played: false },
+      { id: 9, name: 'Trivia Pixel', type: 'juego', icon: 'joystick', desc: 'Preguntas rápidas de cultura geek y videojuegos.', format: 'draw', mode: 'ffa', players: 6, teams: 2, perTeam: 3, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0, durationMin: 15, materials: '', played: false },
+      { id: 10, name: 'Desafío del Dado', type: 'dinamica', icon: 'dice', desc: 'Cada cara del dado asigna un mini reto sorpresa.', format: 'draw', mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0, durationMin: 10, materials: 'Dado gigante', played: false },
     ],
     settings: { ...SETTING_DEFAULTS, duels: true },
     draw: null,
     draft: null,
-    leaderboard: { top: 10 },
+    leaderboard: { top: 5 },
     prizes: initialPrizes(),
     selectedPrizeId: null,
     selectedPrizeWinnerSide: null,
@@ -668,6 +673,46 @@ const COMMANDS = {
     this.state.scene = 'sorteo';
   },
 
+  // Re-sortea un solo cupo sin cambiar los demás participantes elegidos.
+  'draw.rerollPlayer'({ slot } = {}) {
+    const d = this.state.draw;
+    if (!d || d.phase !== 'players' || !d.players?.length) {
+      throw new CmdError('Primero sortea los jugadores.');
+    }
+    const idx = d.players.findIndex((p) => p.slot === Number(slot));
+    if (idx < 0) throw new CmdError('Cupo no válido.');
+    const used = new Set(d.players.map((p) => p.participantId));
+    let pool = this.state.participants.filter(
+      (p) => p.present && !used.has(p.id) && (!this.state.settings.avoidRepeatPlayers || !p.played),
+    );
+    if (!pool.length) {
+      pool = this.state.participants.filter((p) => p.present && !used.has(p.id));
+    }
+    if (!pool.length) throw new CmdError('No hay otro participante disponible para reemplazar.');
+    const pick = pool[this.rng(pool.length)];
+    d.players[idx] = { ...d.players[idx], participantId: pick.id, name: pick.name };
+    d.tie = null;
+    d.seq += 1;
+    d.playersStartedAt = this.now();
+    this.state.scene = 'sorteo';
+  },
+
+  // Confirma a los participantes y pasa la pantalla a la escena de lucha.
+  'draw.confirm'({ style } = {}) {
+    const d = this.state.draw;
+    if (!d || d.phase !== 'players' || !d.players?.length) {
+      throw new CmdError('Primero sortea los jugadores.');
+    }
+    const fightStyle = FIGHT_STYLE_KEYS.includes(style)
+      ? style
+      : FIGHT_STYLE_KEYS[this.rng(FIGHT_STYLE_KEYS.length)];
+    d.phase = 'fighting';
+    d.fightStyle = fightStyle;
+    d.fightingStartedAt = this.now();
+    d.seq += 1;
+    this.state.scene = 'sorteo';
+  },
+
   'draw.publish'() {
     const d = this.state.draw;
     if (!d || d.game.format !== 'open' || d.phase !== 'game') {
@@ -706,7 +751,7 @@ const COMMANDS = {
 
   'draw.close'({ placements, pointsByPlace, participationPoints, participantIds } = {}) {
     const d = this.state.draw;
-    if (!d || !['players', 'published'].includes(d.phase)) throw new CmdError('La actividad todavía no está lista para cerrar.');
+    if (!d || !['players', 'fighting', 'published'].includes(d.phase)) throw new CmdError('La actividad todavía no está lista para cerrar.');
     if (!Array.isArray(placements) || !placements.some((p) => Number(p.place) === 1)) {
       throw new CmdError('Registra al menos un primer puesto antes de cerrar.');
     }
@@ -789,11 +834,24 @@ const COMMANDS = {
       points: table[0] ?? 0,
       entryId: this.state.log.findLast?.((e) => e.closeId === closeId)?.id ?? null,
     };
+    const individualAwards = entryParticipants
+      .map((id) => {
+        const person = this.state.participants.find((p) => p.id === id);
+        if (!person) return null;
+        const place = occupied.get(id) ?? null;
+        const team = d.players?.find((p) => p.participantId === id)?.team ?? null;
+        const delta = (place ? table[place - 1] ?? 0 : 0) + participation;
+        return { participantId: id, name: person.name, team, place, delta, totalPoints: person.points };
+      })
+      .filter(Boolean)
+      .sort((a, b) => (a.place ?? 99) - (b.place ?? 99) || b.totalPoints - a.totalPoints || a.name.localeCompare(b.name, 'es'));
+
     d.result = {
       placements: resolved,
       participantIds: entryParticipants,
       pointsByPlace: table,
       participationPoints: participation,
+      individualAwards,
       closeId,
       closedAt: this.now(),
     };
@@ -806,7 +864,7 @@ const COMMANDS = {
     const label = this.reverseEntries(entries);
     const d = this.state.draw;
     if (!entries.length) {
-      d.phase = d.game.format === 'open' ? 'published' : 'players';
+      d.phase = d.game.format === 'open' ? 'published' : d.fightingStartedAt ? 'fighting' : 'players';
       d.winner = null;
       d.result = { ...d.result, closeId: null, closedAt: null };
     }
@@ -815,7 +873,7 @@ const COMMANDS = {
 
   'draw.winner'({ type, participantId, team }) {
     const d = this.state.draw;
-    if (!d || d.phase !== 'players' || !d.players) throw new CmdError('Todavía no hay jugadores sorteados.');
+    if (!d || !['players', 'fighting'].includes(d.phase) || !d.players) throw new CmdError('Todavía no hay jugadores sorteados.');
     let ids;
     let label;
     if (type === 'team') {
@@ -848,6 +906,32 @@ const COMMANDS = {
       participantIds: ids,
       points: d.game.points,
       entryId: entry?.id ?? null,
+    };
+    const winnerSet = new Set(ids);
+    const individualAwards = d.players
+      .map((x) => {
+        const person = this.state.participants.find((p) => p.id === x.participantId);
+        if (!person) return null;
+        const won = winnerSet.has(x.participantId);
+        return {
+          participantId: x.participantId,
+          name: person.name,
+          team: x.team ?? null,
+          place: won ? 1 : null,
+          delta: won ? d.game.points : 0,
+          totalPoints: person.points,
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => (a.place ?? 99) - (b.place ?? 99) || b.totalPoints - a.totalPoints || a.name.localeCompare(b.name, 'es'));
+    d.result = {
+      placements: [{ place: 1, team: type === 'team' ? team : null, participantIds: ids }],
+      participantIds: d.players.map((x) => x.participantId),
+      pointsByPlace: [d.game.points],
+      participationPoints: 0,
+      individualAwards,
+      closeId: null,
+      closedAt: this.now(),
     };
   },
 

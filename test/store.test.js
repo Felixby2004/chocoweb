@@ -134,7 +134,7 @@ test('el flujo completo: juego, jugadores, ganador y deshacer', () => {
   s.apply('draw.winner', { type: 'team', team: 1 });
   const winners = d.players.filter((p) => p.team === 1).map((p) => p.participantId);
   for (const p of s.state.participants) {
-    assert.equal(p.points, winners.includes(p.id) ? 2 : 0);
+    assert.equal(p.points, winners.includes(p.id) ? 100 : 0);
     assert.equal(p.played, d.players.some((x) => x.participantId === p.id));
   }
   assert.equal(s.state.draw.phase, 'result');
@@ -466,7 +466,44 @@ test('el desempate se puede apagar y el ganador del duelo es quien puntúa', () 
   const { tie, players } = s.state.draw;
   const w = players[tie.slot];
   s.apply('draw.winner', { type: 'player', participantId: w.participantId });
-  assert.equal(s.state.participants.find((p) => p.id === w.participantId).points, 3);
+  assert.equal(s.state.participants.find((p) => p.id === w.participantId).points, 100);
   const loser = tie[tie.winner === 'a' ? 'b' : 'a'];
   assert.equal(s.state.participants.find((p) => p.id === loser.participantId).played, false);
+});
+
+test('los juegos iniciales usan 100, 50, 25, 0 y draw.close registra puntajes individuales', () => {
+  const s = fresh();
+  assert.deepEqual(s.state.games[0].pointsByPlace, [100, 50, 25, 0]);
+  s.apply('draw.game', { gameId: 4 }); // Pictionary de tecnología: 3 equipos de 2
+  s.apply('draw.players');
+  s.apply('draw.close', {
+    placements: [
+      { place: 1, team: 0 },
+      { place: 2, team: 1 },
+      { place: 3, team: 2 },
+    ],
+  });
+  const awards = s.state.draw.result.individualAwards;
+  assert.equal(awards.length, 6);
+  assert.equal(awards.filter((a) => a.place === 1 && a.delta === 100).length, 2);
+  assert.equal(awards.filter((a) => a.place === 2 && a.delta === 50).length, 2);
+  assert.equal(awards.filter((a) => a.place === 3 && a.delta === 25).length, 2);
+});
+
+test('draw.rerollPlayer cambia solo un cupo sin repetir y draw.confirm pasa a fighting', () => {
+  const s = fresh();
+  s.apply('draw.game', { gameId: 1 });
+  s.apply('draw.players');
+  const before = s.state.draw.players.map((p) => p.participantId);
+  s.apply('draw.rerollPlayer', { slot: 1 });
+  const after = s.state.draw.players.map((p) => p.participantId);
+  assert.equal(after[0], before[0]);
+  assert.equal(after[2], before[2]);
+  assert.notEqual(after[1], before[1]);
+  assert.equal(new Set(after).size, after.length);
+
+  s.apply('draw.confirm');
+  assert.equal(s.state.draw.phase, 'fighting');
+  s.apply('draw.close', { placements: [{ place: 1, participantIds: [after[0]] }] });
+  assert.equal(s.state.draw.phase, 'result');
 });

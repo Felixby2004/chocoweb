@@ -1,6 +1,6 @@
 import { connect } from '/js/socket.js';
 import { $, $$, html, mount, dayText, split, pad2, toLocalInput, esc, activityIcon } from '/js/dom.js';
-import { SCENES, SCENE_LABEL, SPIN, DUELS, DUEL_KINDS, DUEL, ACTIVITY_ICONS, ACTIVITY_ICON_KEYS, normalizeActivityIcon, activityTypeKey, activityTypeLabel, hex, modeText, playersSettleMs, teamLetter, secondsUntil } from '/js/shared.js';
+import { SCENES, SCENE_LABEL, SPIN, DUELS, DUEL_KINDS, DUEL, FIGHT_STYLES, FIGHT_STYLE_KEYS, DEFAULT_POINTS_BY_PLACE, ACTIVITY_ICONS, ACTIVITY_ICON_KEYS, normalizeActivityIcon, activityTypeKey, activityTypeLabel, hex, modeText, playersSettleMs, teamLetter, secondsUntil } from '/js/shared.js';
 
 const TABS = [
   ['contador', 'Contador'],
@@ -21,6 +21,7 @@ const ui = {
   dirty: false,
   gameSel: 'random',
   duelSel: 'random',
+  fightSel: 'random',
   transmitUntil: 0,
   filter: '',
   timer: null,
@@ -379,7 +380,15 @@ function panelSorteo() {
           : html`<p class="help">La actividad ya está publicada en la sala. Marca quiénes participaron y registra sus puestos al cerrar.</p>`
         : d.phase === 'game'
           ? html`<p class="help">${gameLanded ? 'La actividad ya salió en la sala.' : 'La ruleta de actividad sigue girando.'}</p><button class="btn btn-primary" data-act="draw-players" ${gameLanded ? '' : 'disabled'}>Sortear y transmitir jugadores</button>`
-          : html`<ol class="dump">${(d.players ?? []).map((p) => html`<li class="row"><span class="addr">${hex(p.participantId)}</span><span class="what"><b>${p.name}</b></span><span class="tag">${d.game.mode === 'teams' ? `Equipo ${teamLetter(p.team)}` : ''}</span></li>`)}</ol>`}
+          : html`${d.phase === 'players' ? html`<div class="toolbar">
+              <button class="btn" data-act="draw-players" ${playersLanded ? '' : 'disabled'}>Sortear jugadores de nuevo</button>
+              <select data-pick="fightStyle" aria-label="Estilo de lucha" ${playersLanded ? '' : 'disabled'}>
+                <option value="random" ${ui.fightSel === 'random' ? 'selected' : ''}>Lucha: al azar</option>
+                ${FIGHT_STYLE_KEYS.map((k) => html`<option value="${k}" ${ui.fightSel === k ? 'selected' : ''}>${FIGHT_STYLES[k]}</option>`)}
+              </select>
+              <button class="btn btn-primary" data-act="draw-confirm" ${playersLanded ? '' : 'disabled'}>Confirmar participantes e iniciar lucha</button>
+            </div>` : d.phase === 'fighting' ? html`<p class="notice-inline">Participantes confirmados · ${FIGHT_STYLES[d.fightStyle] ?? 'Lucha en pantalla'}.</p>` : ''}
+            <ol class="dump">${(d.players ?? []).map((p) => html`<li class="row has-ops"><span class="addr">${hex(p.participantId)}</span><span class="what"><b>${p.name}</b></span><span class="tag">${d.game.mode === 'teams' ? `Equipo ${teamLetter(p.team)}` : ''}</span>${d.phase === 'players' ? html`<span class="ops"><button class="btn btn-sm" type="button" data-act="draw-reroll-player" data-slot="${p.slot}" ${playersLanded ? '' : 'disabled'}>Re-sortear</button></span>` : ''}</li>`)}</ol>`}
       ${d.phase === 'result' ? winnerSummary : d.game.format === 'open' && d.phase === 'game' ? '' : html`<form data-form="close" class="section" data-max-places="${placeLimit}">
         ${participantList}
         <h3>Registrar puestos y puntajes</h3>
@@ -500,7 +509,7 @@ const itRow = (it = {}) => {
 </div>`;
 };
 
-const gameRow = (g = { type: 'juego', icon: 'joystick', format: 'draw', mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 1, pointsByPlace: [1], participationPoints: 0 }) => {
+const gameRow = (g = { type: 'juego', icon: 'joystick', format: 'draw', mode: 'ffa', players: 4, teams: 2, perTeam: 2, points: 100, pointsByPlace: [...DEFAULT_POINTS_BY_PLACE], participationPoints: 0 }) => {
   const icon = normalizeActivityIcon(g.icon, g.type);
   return html`<div class="erow erow--game" data-mode="${g.mode}" data-format="${g.format ?? 'draw'}" ${g.id ? `data-id="${g.id}"` : ''}>
   <label class="field"><span>Actividad</span><input type="text" name="name" value="${g.name ?? ''}" maxlength="60" required></label>
@@ -729,6 +738,8 @@ document.addEventListener('click', async (e) => {
       return void (await run('draw.game', { gameId: sel }, 'Sorteando juego en la sala.'));
     }
     case 'draw-players': return void (await run('draw.players', {}, 'Sorteando jugadores en la sala.'));
+    case 'draw-reroll-player': return void (await run('draw.rerollPlayer', { slot: Number(b.dataset.slot) }, 'Participante re-sorteado.'));
+    case 'draw-confirm': return void (await run('draw.confirm', { style: ui.fightSel === 'random' ? undefined : ui.fightSel }, 'Participantes confirmados. Lucha en pantalla.'));
     case 'draw-publish': return void (await run('draw.publish', {}, 'Actividad publicada en la sala.'));
     case 'place-add': {
       const form = b.closest('form[data-form="close"]');
@@ -819,6 +830,7 @@ document.addEventListener('change', (e) => {
     renderPanel();
   }
   else if (t.matches('[data-pick="duel"]')) ui.duelSel = t.value;
+  else if (t.matches('[data-pick="fightStyle"]')) ui.fightSel = t.value;
   else if (t.matches('[data-top]')) run('leaderboard.set', { top: Number(t.value) }, 'Posiciones en pantalla actualizadas.');
   else if (t.matches('[data-night]')) run('settings.set', { [t.dataset.night]: t.value }, 'Horas de la noche guardadas.').then((ok) => ok || renderRemote());
   else if (t.matches('[data-setting]')) run('settings.set', { [t.dataset.setting]: t.checked });

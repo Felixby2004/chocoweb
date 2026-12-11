@@ -7,6 +7,7 @@ import { createMascots } from './mascot.js';
 import { createNoel } from './noel.js';
 import { createDirector } from './events.js';
 import { createDuels } from './duels.js';
+import { createArena } from './arena.js';
 import { TENSE_FROM } from './score.js';
 import { paletteAt, nightProgress, minuteOfDay, toMinutes, DEFAULT_FROM, DEFAULT_TO } from './palette.js';
 import sound from './sound.js';
@@ -24,6 +25,8 @@ let transitioning = false;
 let mascots = null;
 let noel = null;
 let director = null;
+let autoLeaderboardSeq = null;
+let autoLeaderboardScheduledSeq = null;
 const duels = createDuels({ root: $('#duel'), sound: preview ? null : sound });
 
 if (motionReduced()) document.documentElement.classList.add('is-reduced');
@@ -750,6 +753,9 @@ function sorteo(root) {
   let cancelled = false;
   let resultSeq; // undefined hasta la primera actualización: no suena nada al entrar tarde
   let timers = [];
+  let arena = null;
+  let victoryPlayingSeq = null;
+  let victoryDoneSeq = null;
   // Para lectores de pantalla: lo que pasa en el duelo, dicho en palabras.
   const live = document.createElement('p');
   live.className = 'sr-only';
@@ -761,6 +767,10 @@ function sorteo(root) {
     reels = [];
     timers.forEach(clearTimeout);
     timers = [];
+    arena?.destroy();
+    arena = null;
+    victoryPlayingSeq = null;
+    victoryDoneSeq = null;
     duels.abort();
   };
 
@@ -852,6 +862,7 @@ function sorteo(root) {
     const perRow = g.mode === 'teams' ? perGroup : Math.ceil(d.players.length / lay.rows);
     const base = sock.now() - d.playersStartedAt;
 
+    const spinPromises = [];
     for (let gi = 0; gi < lay.groups; gi++) {
       const grp = document.createElement('section');
       grp.className = 'group';
@@ -885,46 +896,141 @@ function sorteo(root) {
         wrap.insertAdjacentHTML('beforeend', '<span class="award" hidden></span>');
         row.append(wrap);
         const dur = SPIN.player + SPIN.stagger * p.slot;
-        reel.play(base).then(() => {
-          if (!cancelled && base < dur - 200 && !preview) sound.fx.land();
-        });
+        spinPromises.push(
+          reel.play(base).then(() => {
+            if (!cancelled && base < dur - 200 && !preview) sound.fx.land();
+          }),
+        );
       }
     }
-    body.insertAdjacentHTML('beforeend', '<ol class="result-board" hidden></ol>');
+    body.insertAdjacentHTML('beforeend', '<div class="post-game" hidden></div>');
+  }
+
+  function renderFighting(d) {
+    clear();
+    if (resultSeq === undefined) resultSeq = null;
+    sc.dataset.phase = 'fighting';
+    const g = d.game;
+    mount(head, html`<div class="game-heading"><h1 class="game-name ${g.name.length > 26 ? 'is-long' : ''}">${g.name}</h1><p class="game-meta">${activityTypeLabel(g.type)} · ${modeText(g)} · en juego</p></div>`);
+    mount(body, html`<div class="arena-slot is-fullscreen"></div><div class="post-game" hidden></div>`);
+    arena = createArena({ game: g, players: d.players, style: d.fightStyle, preview });
+    arena.el.classList.add('is-fullscreen');
+    $('.arena-slot', body).append(arena.el);
+    arena.startFight();
+  }
+
+  function renderPostGame(d, st) {
+    const awards = d.result?.individualAwards ?? [];
+    const top5 = [...st.participants]
+      .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'es'))
+      .slice(0, 5);
+    const awardsList = awards.length
+      ? html`<div class="post-col">
+          <h2 class="post-title">Puntajes de la partida</h2>
+          <ol class="result-board">${awards.map((a) => html`<li class="row ${a.place === 1 ? 'is-cursor' : ''}">
+            <span class="addr">${a.place ? `${a.place}.º` : '—'}</span>
+            <span class="what"><b>${a.name}</b>${a.team !== null ? html`<small>Equipo ${teamLetter(a.team)}</small>` : ''}</span>
+            <span class="pts ${a.delta > 0 ? 'is-changed' : ''}">${a.delta > 0 ? `+${a.delta}` : '+0'}</span>
+          </li>`)}</ol>
+        </div>`
+      : '';
+    const top5List = html`<div class="post-col">
+      <h2 class="post-title">Leaderboard Top 5</h2>
+      <ol class="result-board result-top5">${top5.map((p, i) => html`<li class="row ${i === 0 ? 'is-cursor' : ''}">
+        <span class="addr">${i + 1}.º</span>
+        <span class="what"><b>${p.name}</b></span>
+        <span class="pts">${p.points}</span>
+      </li>`)}</ol>
+    </div>`;
+    return html`${awardsList}${top5List}`;
   }
 
   function markResult(d, st) {
-    if (d.phase === 'result') {
-      if (resultSeq !== undefined && resultSeq !== d.seq && !preview) sound.fx.win();
-      resultSeq = d.seq;
-    } else if (resultSeq === undefined) {
-      resultSeq = null;
-    }
-    const groups = body.querySelector('.groups');
-    const board = body.querySelector('.result-board');
-    if (groups) groups.hidden = d.phase === 'result';
-    if (board) {
-      board.hidden = d.phase !== 'result';
-      if (d.phase === 'result') {
-        const placements = d.result?.placements ?? (d.winner ? [{
-          place: 1,
-          team: d.winner.type === 'team' ? d.winner.team : null,
-          participantIds: d.winner.participantIds,
-        }] : []);
-        mount(board, html`${placements.map((placement) => {
-          const names = placement.participantIds.map((id) => st.participants.find((p) => p.id === id)?.name).filter(Boolean);
-          const label = placement.team === null ? names.join(', ') : `Equipo ${teamLetter(placement.team)}`;
-          const points = d.result?.pointsByPlace?.[placement.place - 1] ?? d.winner?.points ?? 0;
-          return html`<li class="row ${placement.place === 1 ? 'is-cursor' : ''}"><span class="addr">${placement.place}.º</span><span class="what"><b>${label}</b></span><span class="pts">+${points}</span></li>`;
-        })}${d.result?.participationPoints ? html`<li class="result-participation">+${d.result.participationPoints} por participar</li>` : ''}`);
+    if (d.phase !== 'result') {
+      if (resultSeq === undefined) resultSeq = null;
+      victoryPlayingSeq = null;
+      victoryDoneSeq = null;
+      for (const col of body.querySelectorAll('.reel-col')) {
+        col.classList.remove('is-win', 'is-lose');
+        const award = col.querySelector('.award');
+        if (award) award.hidden = true;
       }
+      return;
     }
+
+    const isNewResult = resultSeq !== undefined && resultSeq !== d.seq;
+    if (isNewResult && !preview) sound.fx.win();
+    resultSeq = d.seq;
+
+    const groups = body.querySelector('.groups');
+    let arenaSlot = body.querySelector('.arena-slot');
+    const postGame = body.querySelector('.post-game');
+
+    const showPostGame = () => {
+      if (cancelled) return;
+      if (groups) groups.hidden = true;
+      if (arenaSlot) arenaSlot.hidden = true;
+      if (postGame) {
+        postGame.hidden = false;
+        mount(postGame, renderPostGame(d, st));
+      }
+      if (!preview && autoLeaderboardSeq !== d.seq && autoLeaderboardScheduledSeq !== d.seq) {
+        autoLeaderboardScheduledSeq = d.seq;
+        timers.push(setTimeout(() => {
+          if (cancelled || state?.draw?.phase !== 'result' || state?.draw?.seq !== d.seq) return;
+          autoLeaderboardSeq = d.seq;
+          if (!transitioning) {
+            transitioning = true;
+            host.classList.add('is-fade-out');
+            setTimeout(() => {
+              show('leaderboard');
+              host.classList.remove('is-fade-out');
+              host.classList.add('is-fade-in');
+              setTimeout(() => {
+                host.classList.remove('is-fade-in');
+                transitioning = false;
+              }, 450);
+            }, 340);
+          } else {
+            show('leaderboard');
+          }
+        }, 2200));
+      }
+    };
+
+    if (victoryPlayingSeq === d.seq) return;
+
+    if (victoryDoneSeq !== d.seq && !preview) {
+      if (!arena) {
+        if (!arenaSlot) {
+          body.insertAdjacentHTML('beforeend', '<div class="arena-slot is-fullscreen"></div>');
+          arenaSlot = $('.arena-slot', body);
+        }
+        arena = createArena({ game: d.game, players: d.players ?? [], style: d.fightStyle, preview });
+        arena.el.classList.add('is-fullscreen');
+        arenaSlot.append(arena.el);
+      }
+      if (groups) groups.hidden = true;
+      if (arenaSlot) arenaSlot.hidden = false;
+      if (postGame) postGame.hidden = true;
+      victoryPlayingSeq = d.seq;
+      arena.playVictory(d.result, d.winner).then(() => {
+        if (cancelled) return;
+        victoryPlayingSeq = null;
+        victoryDoneSeq = d.seq;
+        showPostGame();
+      });
+    } else {
+      victoryDoneSeq = d.seq;
+      showPostGame();
+    }
+
     for (const col of body.querySelectorAll('.reel-col')) {
       const pid = Number(col.querySelector('.reel').dataset.pid);
       const placement = d.result?.placements?.find((item) => item.participantIds.includes(pid));
-      const win = d.phase === 'result' && (placement || d.winner?.participantIds.includes(pid));
+      const win = placement || d.winner?.participantIds.includes(pid);
       col.classList.toggle('is-win', Boolean(win));
-      col.classList.toggle('is-lose', d.phase === 'result' && !win);
+      col.classList.toggle('is-lose', !win);
       const award = col.querySelector('.award');
       award.hidden = !win;
       if (win) {
@@ -937,18 +1043,16 @@ function sorteo(root) {
   function renderOpen(d) {
     clear();
     sc.dataset.phase = d.phase === 'result' ? 'result' : 'published';
-    const result = d.result?.placements ?? [];
     mount(head, html`<div class="game-heading"><h1 class="game-name ${d.game.name.length > 26 ? 'is-long' : ''}">${d.game.name}</h1><p class="game-meta">${activityTypeLabel(d.game.type)} · participación abierta</p></div>`);
     if (d.phase === 'result') {
-      mount(body, html`<ol class="result-board">${result.map((placement) => {
-        const names = placement.participantIds.map((id) => state.participants.find((p) => p.id === id)?.name).filter(Boolean);
-        const label = placement.team === null ? names.join(', ') : `Equipo ${teamLetter(placement.team)}`;
-        const points = d.result.pointsByPlace[placement.place - 1] ?? 0;
-        return html`<li class="row ${placement.place === 1 ? 'is-cursor' : ''}"><span class="addr">${placement.place}.º</span><span class="what"><b>${label}</b></span><span class="pts">+${points}</span></li>`;
-      })}${d.result.participationPoints ? html`<li class="result-participation">+${d.result.participationPoints} por participar</li>` : ''}</ol>`);
+      mount(body, html`<div class="post-game">${renderPostGame(d, state)}</div>`);
       return;
     }
-    mount(body, html`<div class="activity-stage" data-type="${activityTypeKey(d.game.type)}"><div class="activity-stage__head"><span class="activity-stage__icon">${activityIcon(d.game.icon, d.game.type)}</span><p class="activity-type">${activityTypeLabel(d.game.type)} · abierta</p></div><p class="activity-desc">${d.game.desc || 'La actividad está en curso.'}</p>${d.game.durationMin ? html`<p class="activity-meta">Duración aproximada: ${d.game.durationMin} min</p>` : ''}${d.game.materials ? html`<p class="activity-meta">Materiales: ${d.game.materials}</p>` : ''}</div>`);
+    mount(body, html`<div class="activity-stage" data-type="${activityTypeKey(d.game.type)}"><div class="activity-stage__head"><span class="activity-stage__icon">${activityIcon(d.game.icon, d.game.type)}</span><p class="activity-type">${activityTypeLabel(d.game.type)} · abierta</p></div><p class="activity-desc">${d.game.desc || 'La actividad está en curso.'}</p>${d.game.durationMin ? html`<p class="activity-meta">Duración aproximada: ${d.game.durationMin} min</p>` : ''}${d.game.materials ? html`<p class="activity-meta">Materiales: ${d.game.materials}</p>` : ''}<div class="arena-slot"></div></div>`);
+    const openPlayers = state.participants.filter((p) => p.present).slice(0, 6).map((p) => ({ participantId: p.id, name: p.name, team: null }));
+    arena = createArena({ game: d.game, players: openPlayers, preview });
+    $('.arena-slot', body).append(arena.el);
+    arena.startFight();
   }
 
   return {
@@ -977,8 +1081,16 @@ function sorteo(root) {
         }
         return;
       }
+      if (d.phase === 'fighting') {
+        const key = `f${d.seq}`;
+        if (shown !== key) {
+          shown = key;
+          renderFighting(d);
+        }
+        return;
+      }
       const key = `p${d.seq}`;
-      if (shown !== key) {
+      if (shown !== key && !(d.phase === 'result' && arena)) {
         shown = key;
         renderPlayers(d, st);
       }
@@ -1073,17 +1185,27 @@ sock = connect({
       sound.setRoom({ music: state.settings.music !== false, sfx: state.settings.sfx !== false });
       applyLook();
     }
+    const keepAutoLeaderboard =
+      state.scene === 'sorteo' &&
+      state.draw?.phase === 'result' &&
+      autoLeaderboardSeq === state.draw?.seq &&
+      current.name === 'leaderboard';
+    const targetScene = keepAutoLeaderboard ? 'leaderboard' : state.scene;
+    if (state.draw?.phase !== 'result') {
+      autoLeaderboardSeq = null;
+      autoLeaderboardScheduledSeq = null;
+    }
     if (transitioning) {
       // La escena nueva se pinta a mitad de la transición con el estado más reciente.
       current.api?.update(state);
-    } else if (current.name && state.scene !== current.name && !motionReduced()) {
+    } else if (current.name && targetScene !== current.name && !motionReduced()) {
       transitioning = true;
-      fx.run(() => show(state.scene), SCENE_LABEL[state.scene].toLowerCase().replace(/\s+/g, '-'), params.get('fx')).finally(() => {
+      fx.run(() => show(targetScene), SCENE_LABEL[targetScene].toLowerCase().replace(/\s+/g, '-'), params.get('fx')).finally(() => {
         transitioning = false;
-        if (state.scene !== current.name) show(state.scene);
+        if (targetScene !== current.name) show(targetScene);
       });
     } else {
-      show(state.scene);
+      show(targetScene);
     }
     tickClock();
   },

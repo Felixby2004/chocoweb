@@ -28,6 +28,7 @@ export const SPIN = {
 };
 
 export const MAX_SLOTS = 16;
+export const DEFAULT_POINTS_BY_PLACE = [100, 50, 25, 0];
 
 // Desempates. A veces dos candidatos se quedan con un solo cupo y lo deciden en un duelo a pantalla completa.
 // El servidor elige quién gana y qué duelo toca; /pantalla solo lo anima. `ms` es lo que dura el duelo entero
@@ -44,6 +45,14 @@ export const DUELS = {
   sumo: { label: 'Sumo', ms: 10000 + LEAD, beat: 860 },
 };
 export const DUEL_KINDS = Object.keys(DUELS);
+export const FIGHT_STYLES = {
+  espadas: 'Duelo de espadas',
+  magia: 'Batalla mágica',
+  nieve: 'Guerra de nieve',
+  relampago: 'Asalto relámpago',
+  super: 'Choque titánico',
+};
+export const FIGHT_STYLE_KEYS = Object.keys(FIGHT_STYLES);
 export const DUEL = {
   lead: LEAD, // lo que se agrega al guion de cada duelo para el arranque dramático
   chance: 0.1, // probabilidad de que un sorteo de jugadores traiga un desempate
