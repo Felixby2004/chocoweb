@@ -252,6 +252,8 @@ La arena mantiene los sprites de píxel, con herramientas y movimientos según e
 
 En Vercel, el proyector y la vista previa leen por HTTP la misma versión del evento y las mismas marcas de tiempo. Si se abre una pantalla después de la animación de victoria, el servidor puede llevarla directamente al Top 5.
 
+Al enviar el acceso de `/control`, el navegador vuelve al panel por `GET`. Si hay un error de acceso, el aviso aparece en el mismo formulario.
+
 ### Jugador
 
 `/jugador` usa las mismas líneas rectas y tipografías del panel. Con Navidad sigue la paleta verde pino de tarde y azul de noche de la sala, con guirnalda y nieve pixeladas; el movimiento reducido deja el marco quieto. La vista principal muestra el saldo. Las apuestas de actividades tienen su propia vista.

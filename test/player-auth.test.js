@@ -58,6 +58,7 @@ test('Google registra el nombre una vez y las apuestas usan la identidad institu
     assert.equal(store.view().participants[0].googleSub, undefined);
     assert.throws(() => store.apply('participants.remove', { id: person.id }), /perfil de Google/);
     const loggedOut = await post('/jugador/salir', {});
+    assert.equal(loggedOut.status, 303);
     assert.equal(loggedOut.headers.get('location'), '/jugador');
     assert.match(loggedOut.headers.get('set-cookie'), /^chocoweb_player=;/);
     assert.equal((await (await get('/jugador/estado')).json()).authenticated, false);

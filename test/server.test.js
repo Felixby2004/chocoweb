@@ -80,11 +80,12 @@ test('la contraseña incorrecta no abre sesión y la correcta sí', async () => 
   const { base, close } = await boot();
   try {
     const bad = await login(base, 'otra');
-    assert.equal(bad.res.status, 302);
+    assert.equal(bad.res.status, 303);
     assert.match(bad.res.headers.get('location'), /e=clave/);
     assert.equal(bad.cookie, undefined);
 
     const ok = await login(base, 'cacao-123');
+    assert.equal(ok.res.status, 303);
     assert.ok(ok.cookie?.startsWith('chocoweb_session='));
     assert.match(ok.res.headers.get('set-cookie'), /HttpOnly/);
     const page = await fetch(`${base}/control`, { headers: { cookie: ok.cookie } });

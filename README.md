@@ -35,7 +35,7 @@ En local, el estado se guarda en `data/state.json` y el servidor sincroniza el p
 
 ## Desplegar en Supabase y Vercel
 
-Vercel sirve `/pantalla`, `/control` y `/jugador` desde el mismo dominio. Supabase guarda los datos del evento en PostgreSQL y las fotos de los premios en un bucket privado. La pantalla y el panel consultan el estado compartido por HTTP. El servidor sigue marcando el inicio de los sorteos y el paso al Top 5.
+Vercel sirve `/pantalla`, `/control` y `/jugador` desde el mismo dominio. La raíz `/` abre `/pantalla`. Supabase guarda los datos del evento en PostgreSQL y las fotos de los premios en un bucket privado. La pantalla y el panel consultan el estado compartido por HTTP. El servidor sigue marcando el inicio de los sorteos y el paso al Top 5.
 
 1. **Supabase.** Crea un proyecto con **Data API** habilitada. Abre **SQL Editor > New query**, pega el contenido de la [migración SQL](supabase/migrations/20261211000000_chocoweb.sql) y pulsa **Run**. Copia la URL del proyecto y crea una clave secreta de servidor en **Settings > API Keys**.
 2. **Importación opcional.** Si quieres publicar el catálogo y los resultados que ya tienes en local, pon `SUPABASE_URL` y `SUPABASE_SECRET_KEY` en un `.env` local y ejecuta el comando siguiente antes de abrir el sitio publicado por primera vez. Importa el estado y sus fotos, si las tiene. Usa el archivo limpio actual para evitar cargar participantes de un ensayo. Si omites el paso, la primera visita que consulta el estado inicializa el catálogo y los 37 premios de base, con la lista de participantes vacía.
@@ -53,7 +53,7 @@ Vercel sirve `/pantalla`, `/control` y `/jugador` desde el mismo dominio. Supaba
    | `SUPABASE_SECRET_KEY` | Clave de Supabase que empieza por `sb_secret_`. Si usas la clave heredada `service_role`, guárdala como `SUPABASE_SERVICE_ROLE_KEY`. |
    | `CONTROL_PASSWORD` | Contraseña nueva de `/control`. |
    | `SESSION_SECRET` | Cadena aleatoria para firmar sesiones. Puedes generarla con el comando de abajo. |
-   | `PUBLIC_URL` | Dirección HTTPS de producción, como `https://chocoweb.vercel.app`. |
+   | `PUBLIC_URL` | Dirección HTTPS de producción, como `https://chocoweb-three.vercel.app`. |
    | `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | Credenciales del cliente OAuth web. Activa el inicio de sesión en `/jugador`. |
    | `GOOGLE_REDIRECT_URI` | Opcional. Por defecto se toma `/jugador/google/retorno` de `PUBLIC_URL`. |
 
@@ -62,8 +62,10 @@ Vercel sirve `/pantalla`, `/control` y `/jugador` desde el mismo dominio. Supaba
    ```
 
    Los valores de ejemplo están en [`.env.example`](.env.example). Guarda las claves reales en Vercel y en tu `.env` local, que Git ignora.
-4. **Google.** Cuando tengas el dominio de producción, abre **Google Auth Platform > Clients**. Crea o edita un cliente **Aplicación web** y añade `https://chocoweb.vercel.app/jugador/google/retorno` en **URI de redireccionamiento autorizados**, usando tu dominio real. En **Audience**, permite las cuentas del evento. **Internal** solo está disponible para un proyecto de la organización de Google Workspace. Si usas **External** en modo de prueba, agrega las cuentas de prueba. Chocoweb verifica que el correo pertenezca a `@unitru.edu.pe`. Guarda las credenciales en Vercel y vuelve a desplegar para aplicar los cambios. [Google OAuth para aplicaciones web](https://developers.google.com/identity/protocols/oauth2/web-server)
+4. **Google.** Abre **Google Auth Platform > Clients** y edita el cliente **Aplicación web**. En **URI de redireccionamiento autorizados**, añade `https://chocoweb-three.vercel.app/jugador/google/retorno` con tu dominio de producción. Si rellenas **Orígenes de JavaScript autorizados**, usa solo el origen `https://chocoweb-three.vercel.app`. Chocoweb usa el retorno de Google solo para `/jugador`. En **Audience**, permite las cuentas del evento. **Internal** solo está disponible para un proyecto de la organización de Google Workspace. Si usas **External** en modo de prueba, agrega las cuentas de prueba. Chocoweb verifica que el correo pertenezca a `@unitru.edu.pe`. Guarda las credenciales en Vercel y vuelve a desplegar si cambiaste alguna variable. [Google OAuth para aplicaciones web](https://developers.google.com/identity/protocols/oauth2/web-server)
 5. **Prueba desde dos equipos.** Abre `/pantalla` en el proyector, inicia sesión en `/control` y cambia de escena. Abre `/jugador` desde un móvil e ingresa con Google. El enlace que comparte `/control` usa la dirección del sitio desde el que lo abriste.
+
+El formulario de `/control` envía la contraseña a `POST /control/login`. El servidor responde con `303` para que el navegador vuelva a abrir `/control` por `GET`, tanto si la contraseña es correcta como si debe mostrar un aviso.
 
 [Importar un repositorio a Vercel](https://vercel.com/docs/git/vercel-for-github) · [Claves de API en Supabase](https://supabase.com/docs/guides/api/api-keys)
 

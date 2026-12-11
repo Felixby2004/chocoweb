@@ -57,6 +57,45 @@ test('instancias distintas comparten las escenas, el resultado y el Top 5', asyn
   assert.equal((await control.json()).state.scene, 'leaderboard');
 });
 
+test('los formularios de control vuelven a la página por GET con el ayudante de Vercel', async (t) => {
+  const fixture = await fakeSupabase();
+  t.after(fixture.close);
+  const supabase = createSupabase({ url: fixture.url, key: 'sb_secret_pruebas' });
+  const password = 'control-pruebas';
+  const { app } = createApp({ password, secret, supabase });
+  const server = createServer((req, res) => {
+    res.redirect = (status, location) => {
+      if (location === undefined) [status, location] = [307, status];
+      return res.writeHead(status, { Location: location }).end();
+    };
+    app(req, res);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const login = (entry, redirect) => fetch(base + '/control/login', {
+    method: 'POST', body: new URLSearchParams({ password: entry }), redirect,
+  });
+  const denied = await login('incorrecta', 'follow');
+  assert.equal(denied.status, 200);
+  assert.equal(denied.url, base + '/control?e=clave');
+  assert.match(await denied.text(), /name="password"/);
+
+  const accepted = await login(password, 'manual');
+  assert.equal(accepted.status, 303);
+  assert.equal(accepted.headers.get('location'), '/control');
+  const cookie = accepted.headers.get('set-cookie').split(';')[0];
+  const panel = await fetch(base + '/control', { headers: { Cookie: cookie } });
+  assert.match(await panel.text(), /control\.js/);
+
+  const logout = await fetch(base + '/control/logout', {
+    method: 'POST', headers: { Cookie: cookie }, redirect: 'manual',
+  });
+  assert.equal(logout.status, 303);
+  assert.equal(logout.headers.get('location'), '/control');
+  assert.match(logout.headers.get('set-cookie'), /^chocoweb_session=;/);
+});
+
 test('dos operaciones concurrentes de jugador y control no se pisan', async (t) => {
   const start = fixtureStore();
   start.apply('draw.game', { gameId: 2 });

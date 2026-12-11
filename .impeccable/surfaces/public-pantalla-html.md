@@ -103,6 +103,7 @@ Pedido: «los colores principales sean los de navidad. Pero que sean oscuros» p
 - El itinerario cuenta hasta la hora del bloque en la fecha local del evento. Al cambiar varias veces de escena durante una transición, la pantalla muestra la última selección.
 - La vista móvil `/jugador` usa la paleta navideña y las dos tipografías. El jugador se identifica con Google y guarda su nombre una vez. El saldo abre la vista y las apuestas de actividades se consultan aparte.
 - En Vercel, el proyector y la vista previa consultan por HTTP el mismo estado de Supabase. Las marcas de tiempo del servidor indican dónde se retoma la animación y cuándo aparece el Top 5.
+- El acceso del operador vuelve a `/control` con una petición `GET` después de enviar el formulario. Si la entrada falla, el aviso se muestra en el formulario.
 
 ## Open decisions
 

@@ -134,7 +134,7 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
   });
   app.post('/jugador/salir', sameSitePost, (req, res) => {
     res.clearCookie(PLAYER_COOKIE, playerCookie(req));
-    res.redirect('/jugador');
+    res.redirect(303, '/jugador');
   });
 
   if (cloud) {
@@ -249,8 +249,8 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
 
   app.post('/control/login', express.urlencoded({ extended: false, limit: '2kb' }), async (req, res) => {
     const gate = await limiter.take(req.ip);
-    if (!gate.ok) return res.redirect('/control?e=limite');
-    if (!auth.checkPassword(req.body?.password)) return res.redirect('/control?e=clave');
+    if (!gate.ok) return res.redirect(303, '/control?e=limite');
+    if (!auth.checkPassword(req.body?.password)) return res.redirect(303, '/control?e=clave');
     await limiter.clear(req.ip);
     res.cookie(COOKIE, auth.issue(), {
       httpOnly: true,
@@ -259,12 +259,12 @@ export function createApp({ password, dataDir, secret, store: injected, trustPro
       maxAge: auth.ttlMs,
       path: '/',
     });
-    res.redirect('/control');
+    res.redirect(303, '/control');
   });
 
   app.post('/control/logout', (req, res) => {
     res.clearCookie(COOKIE, { path: '/' });
-    res.redirect('/control');
+    res.redirect(303, '/control');
   });
 
   app.use((req, res) => res.status(404).type('text').send('No encontrado'));
