@@ -271,6 +271,19 @@ export const ACTIVITY_ICONS = {
       '########',
     ],
   },
+  saludo: {
+    label: 'Saludo',
+    rows: [
+      '..##.##.',
+      '..##.##.',
+      '..##.##.',
+      '..#####.',
+      '.#######',
+      '.######.',
+      '..####..',
+      '...#....',
+    ],
+  },
 };
 
 export const ACTIVITY_ICON_KEYS = Object.keys(ACTIVITY_ICONS);

@@ -389,6 +389,24 @@ function itinerario(root) {
     return '';
   };
 
+  // Icono del bloque: el de la actividad enlazada, o uno que cuadre con su título (bienvenida, juego, premios...).
+  const BLOCK_ICON_RULES = [
+    [/bienvenid|registro|acredit|recepc|saludo/i, 'saludo'],
+    [/juego|juega|ronda|torneo|partida|trivia|competencia/i, 'joystick'],
+    [/din[aá]mica|mímica|mimica/i, 'mask'],
+    [/reto|desaf[ií]o|acertijo|adivina/i, 'bolt'],
+    [/chocolatada|pausa|receso|refrigerio|descanso|merienda|comida/i, 'gift'],
+    [/premio|entrega|reconocim|galard|trofeo|menci[oó]n/i, 'trophy'],
+    [/apertura|inicio|intro|presentaci[oó]n|cierre|clausura|final|despedida|foto/i, 'star'],
+  ];
+  const blockIcon = (it) => {
+    const game = it.activityId ? st.games.find((g) => g.id === it.activityId) : null;
+    if (game) return activityIcon(game.icon, game.type);
+    const title = String(it.title || '');
+    const rule = BLOCK_ICON_RULES.find(([re]) => re.test(title));
+    return activityIcon(rule ? rule[1] : 'star');
+  };
+
   function paintNext(now) {
     if (!st) return;
     const { items, current: cur } = st.itinerary;
@@ -404,9 +422,15 @@ function itinerario(root) {
     } else {
       const diff = secondsUntil(item.time, st.event.tz, now);
       const late = diff < 0;
-      nextLabel.textContent = late ? (cur < 0 ? 'Primer bloque' : 'Siguiente bloque') : cur < 0 ? 'Primer bloque en' : 'Siguiente bloque en';
-      nextEl.textContent = hms(diff);
       nextEl.classList.toggle('is-late', late);
+      if (late) {
+        // El bloque ya debería haber empezado: el evento va atrasado, no una cuenta enorme hacia atrás.
+        nextLabel.textContent = 'En breve continuamos';
+        nextEl.textContent = '00:00:00';
+      } else {
+        nextLabel.textContent = cur < 0 ? 'Primer bloque en' : 'Siguiente bloque en';
+        nextEl.textContent = hms(diff);
+      }
     }
     countEl.textContent = cur < 0 ? `sin bloque actual · ${items.length} bloques` : `bloque ${pad2(cur + 1)} / ${pad2(items.length)}`;
     const p = cur < 0 ? 0 : (cur + 1) / items.length;
@@ -431,9 +455,15 @@ function itinerario(root) {
         const cls = i === cur ? 'is-cursor' : cur >= 0 && i < cur ? 'is-past' : '';
         const tag = i === nextIndex ? 'siguiente' : '';
         return html`<li class="row ${cls}">
-          ${i === cur ? html`<span class="now-badge">ahora</span>` : ''}
           <span class="addr">${it.time}</span>
-          <span class="what"><b>${it.title}</b>${it.note ? html`<small>${it.note}</small>` : ''}</span>
+          <span class="what">
+            <span class="what-head">
+              ${i === cur ? html`<span class="now-badge"><svg class="now-reindeer" viewBox="0 0 10 9" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="0" width="1" height="2" fill="var(--gold-dark)"/><rect x="1" y="0" width="1" height="1" fill="var(--gold-dark)"/><rect x="5" y="0" width="1" height="2" fill="var(--gold-dark)"/><rect x="6" y="0" width="1" height="1" fill="var(--gold-dark)"/><rect x="2" y="2" width="5" height="3" fill="var(--mascot)"/><rect x="6" y="3" width="3" height="2" fill="var(--mascot)"/><rect x="5" y="3" width="1" height="1" fill="var(--on-cursor)"/><rect class="reindeer-nose" x="9" y="3" width="1" height="1" fill="var(--noel-red)"/><rect x="2" y="5" width="4" height="1" fill="var(--noel-green)"/><rect x="1" y="6" width="5" height="2" fill="var(--mascot)"/><rect x="1" y="8" width="1" height="1" fill="var(--gold-dark)"/><rect x="5" y="8" width="1" height="1" fill="var(--gold-dark)"/></svg><span>ahora</span></span>` : ''}
+              <span class="it-block-icon">${blockIcon(it)}</span>
+              <b>${it.title}</b>
+            </span>
+            ${it.note ? html`<small>${it.note}</small>` : ''}
+          </span>
           <span class="tail">${activityChip(it)}${tag ? html`<span class="tag">${tag}</span>` : ''}</span>
         </li>`;
       });
@@ -615,13 +645,8 @@ function createActivityCarousel(games, target, durationMs, onCard) {
   const track = document.createElement('div');
   track.className = 'activity-carousel__track';
   track.innerHTML = html`${repeated.map((game) => html`<div class="activity-card" data-type="${activityTypeKey(game.type)}">
-    <div class="activity-card__top">
-      <span class="activity-card__id">${hex(game.id)}</span>
-      <span class="activity-kind" data-type="${activityTypeKey(game.type)}">${activityTypeLabel(game.type)}</span>
-    </div>
     <span class="activity-card__icon">${activityIcon(game.icon, game.type)}</span>
     <span class="activity-card__name">${game.name}</span>
-    <span class="activity-card__meta">${game.format === 'open' ? 'participación abierta' : modeText(game)}</span>
   </div>`)}`.s;
   const marker = document.createElement('span');
   marker.className = 'activity-carousel__marker';
@@ -640,11 +665,13 @@ function createActivityCarousel(games, target, durationMs, onCard) {
   function land() {
     animation?.cancel();
     animation = null;
-    track.style.transform = `translateX(${targetX}px)`;
     cards.forEach((card, i) => {
       card.classList.toggle('is-target', i === targetIndex);
       card.classList.toggle('is-dim', i !== targetIndex);
     });
+    // La tarjeta elegida se ensancha: hay que recentrar con su ancho ya aplicado.
+    measure();
+    track.style.transform = `translateX(${targetX}px)`;
     el.dataset.state = 'landed';
   }
 
@@ -763,16 +790,15 @@ function sorteo(root) {
     clear();
     sc.dataset.phase = 'game';
     mount(head, html`<div class="game-heading"><h1 class="game-name">Sorteo de actividades</h1><p class="game-meta">El servidor ya eligió; mira qué actividad sale.</p></div>`);
-    mount(body, html`<div class="game-stage"><div class="activity-carousel"></div><p class="game-meta" role="status" hidden></p></div>`);
+    mount(body, html`<div class="game-stage"><div class="activity-carousel"></div><div class="game-info" role="status" hidden><p class="game-meta">${activityTypeLabel(d.game.type)} · ${modeText(d.game)}</p>${d.game.desc ? html`<p class="game-desc">${d.game.desc}</p>` : ''}</div></div>`);
     const carousel = createActivityCarousel(st.games, d.game, SPIN.game, rowClick);
     reels.push(carousel);
     $('.activity-carousel', body).replaceWith(carousel.el);
-    const meta = $('.game-meta', body);
-    meta.textContent = `${activityTypeLabel(d.game.type)} · ${modeText(d.game)} · ${d.game.pointsByPlace?.[0] ?? d.game.points} puntos al 1.º`;
+    const info = $('.game-info', body);
     const elapsed = sock.now() - d.gameStartedAt;
     carousel.play(elapsed).then(() => {
       if (cancelled) return;
-      meta.hidden = false;
+      info.hidden = false;
       if (elapsed < SPIN.game - 200 && !preview) sound.fx.land();
     });
   }

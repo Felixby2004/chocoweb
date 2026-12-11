@@ -319,6 +319,28 @@ html.is-reduced .dg.is-drop {
 .sc-itinerario .row .what b {
   font-size: calc(var(--u) * 5.2);
 }
+.sc-itinerario .what-head {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.2);
+  min-width: 0;
+}
+.sc-itinerario .what-head b {
+  min-width: 0;
+}
+.sc-itinerario .it-block-icon {
+  display: inline-flex;
+  flex: none;
+  width: calc(var(--u) * 4);
+  height: calc(var(--u) * 4);
+}
+.sc-itinerario .it-block-icon .activity-icon {
+  width: 100%;
+  height: 100%;
+}
+.sc-itinerario .row.is-past .it-block-icon {
+  color: var(--ink-3);
+}
 .sc-itinerario .row .what small {
   font-size: calc(var(--u) * 3.2);
 }
@@ -361,11 +383,25 @@ html.is-reduced .dg.is-drop {
   position: absolute;
   right: calc(var(--u) * 2);
   top: calc(var(--u) * -0.8);
-  padding: calc(var(--u) * 0.25) calc(var(--u) * 0.55);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.8);
+  padding: calc(var(--u) * 0.4) calc(var(--u) * 0.9);
   background: var(--on-cursor);
   color: var(--cursor);
-  font-size: calc(var(--u) * 2.2);
+  font-size: calc(var(--u) * 3);
   line-height: 1;
+  z-index: 2;
+}
+.sc-itinerario .now-reindeer {
+  width: calc(var(--u) * 3.6);
+  height: calc(var(--u) * 3.2);
+  flex: none;
+  shape-rendering: crispEdges;
+  animation: reindeer-hop 0.7s steps(2) infinite;
+}
+.sc-itinerario .now-reindeer .reindeer-nose {
+  animation: reindeer-nose 0.7s steps(2) infinite;
 }
 .sc-itinerario .row.is-cursor .addr {
   animation: it-blink 1s steps(2) infinite;
@@ -427,8 +463,16 @@ html.is-reduced .dg.is-drop {
 @keyframes it-pulse {
   50% { opacity: 0.45; }
 }
+@keyframes reindeer-hop {
+  50% { transform: translateY(calc(var(--u) * -0.2)); }
+}
+@keyframes reindeer-nose {
+  50% { opacity: 0.4; }
+}
 html.is-reduced .sc-itinerario .row.is-cursor .addr,
-html.is-reduced .sc-itinerario .it-chip.is-pending {
+html.is-reduced .sc-itinerario .it-chip.is-pending,
+html.is-reduced .sc-itinerario .now-reindeer,
+html.is-reduced .sc-itinerario .now-reindeer .reindeer-nose {
   animation: none;
 }
 html.is-reduced .sc-itinerario .it-progress i {
@@ -701,7 +745,8 @@ html.is-reduced .sc-itinerario .it-progress i {
   flex: none;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  gap: calc(var(--u) * 2.4);
   width: var(--card-width);
   height: calc(var(--u) * 31);
   padding: calc(var(--u) * 2) calc(var(--u) * 1.4);
@@ -720,17 +765,6 @@ html.is-reduced .sc-itinerario .it-progress i {
 .activity-card[data-type="juego"] { --category-color: var(--activity-game); }
 .activity-card[data-type="dinamica"] { --category-color: var(--activity-dynamic); }
 .activity-card[data-type="reto"] { --category-color: var(--activity-challenge); }
-.activity-card__top {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(var(--u) * 0.8);
-}
-.activity-card__id {
-  color: var(--ink-3);
-  font-size: var(--t-meta);
-}
 .activity-card__icon {
   display: grid;
   place-items: center;
@@ -745,46 +779,28 @@ html.is-reduced .sc-itinerario .it-progress i {
   height: 100%;
   shape-rendering: crispEdges;
 }
-.activity-kind {
-  display: inline-block;
-  padding: calc(var(--u) * 0.45) calc(var(--u) * 0.7);
-  border: 2px solid var(--category-color, var(--ink-2));
-  color: var(--category-color, var(--ink-2));
-  font-family: var(--font-game);
-  font-size: calc(var(--u) * 1.6);
-  line-height: 1.4;
-  text-transform: uppercase;
-}
-.activity-kind[data-type="juego"] { --category-color: var(--activity-game); }
-.activity-kind[data-type="dinamica"] { --category-color: var(--activity-dynamic); }
-.activity-kind[data-type="reto"] { --category-color: var(--activity-challenge); }
 .activity-card__name {
   display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
   font-family: var(--font-game);
-  font-size: calc(var(--u) * 2.4);
-  line-height: 1.6;
+  font-size: calc(var(--u) * 1.6);
+  line-height: 1.5;
   text-overflow: ellipsis;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-.activity-card__meta {
-  color: var(--ink-2);
-  font-size: calc(var(--u) * 3.2);
-  line-height: 1;
+  -webkit-line-clamp: 5;
 }
 .activity-card.is-target {
   z-index: 2;
+  width: calc(var(--u) * 34);
   transform: scale(1.12);
   background: var(--cursor);
   color: var(--on-cursor);
 }
-.activity-card.is-target .activity-card__id,
-.activity-card.is-target .activity-card__meta {
-  color: var(--on-cursor-2);
+/* La tarjeta elegida es más ancha: el nombre vuelve a tamaño legible sin recortarse. */
+.activity-card.is-target .activity-card__name {
+  font-size: calc(var(--u) * 2.4);
 }
-.activity-card.is-target .activity-kind,
 .activity-card.is-target .activity-card__icon {
   color: var(--on-cursor);
   border-color: var(--on-cursor);
@@ -817,10 +833,26 @@ html.is-reduced .sc-itinerario .it-progress i {
   bottom: calc(var(--u) * 0.8);
   border-bottom: calc(var(--u) * 1.2) solid var(--activity-dynamic);
 }
+.game-stage .game-info {
+  display: grid;
+  gap: calc(var(--u) * 1.4);
+  justify-items: center;
+}
+.game-stage .game-info[hidden] {
+  display: none;
+}
 .game-stage .game-meta {
   justify-self: center;
   font-size: calc(var(--u) * 3.6);
   color: var(--ink);
+  text-align: center;
+}
+.game-stage .game-desc {
+  justify-self: center;
+  max-width: calc(var(--u) * 120);
+  color: var(--ink-2);
+  font-size: calc(var(--u) * 2.6);
+  line-height: 1.5;
   text-align: center;
 }
 .activity-stage {
