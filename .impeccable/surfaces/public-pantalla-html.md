@@ -57,6 +57,7 @@ FINISH: "unreviewed and undocumented is unfinished; this build ends with the fin
 - Desempate: con 10 % de probabilidad un puesto del sorteo de jugadores queda entre dos nombres (ruleta detenida a media fila con un `vs`). Cuando todas las ruletas se detuvieron se juega un duelo pixel a pantalla completa (`vaqueros`, `samurai`, `tanques`, `magos`, `nieve`, `sumo`), con la inicial del nombre sobre la cabeza de cada luchador, bando A blanco y bando B terracota, señal ámbar, cortina de nueve barras, banner `gana <nombre>` y confeti. Luego la ruleta gira hacia abajo y se detiene en el ganador. El servidor decide ganador y tipo de duelo; la pantalla solo anima. Sin duelo con movimiento reducido, en la vista previa de `/control` ni para una pantalla que entra a mitad. `?duel=<tipo>&win=a|b&a=<Nombre>&b=<Nombre>` ensaya uno.
 - Drama del duelo (sexta ronda): cada duelo empieza con un cartel `EMPATE` sobre la pantalla vacía, entran los dos, el `VS` golpea, y en el cara a cara la cámara se acerca en pasos con un marco que late al ritmo de la música. El golpe decisivo congela un instante (destello + todo detenido ~150 ms) y trae una palabra grande. Cada duelo dura 2.6 s más (12 a 13 s en total). Cada uno tiene su propia música dramática (`duel-score.js`) que calla la de fiesta mientras dura.
 - Música de fiesta en la escena Sorteo (132 BPM, do mayor, estilo juego de mesa de consola). Prioridad: cuenta final > fiesta > calma. La música baja mientras giran las ruletas y más durante un duelo.
+- Premios Sistemas: seleccionar una carta en `/control` muestra el título de la categoría, el ganador definitivo y el segundo puesto en dos recuadros vacíos separados por `VS`. El servidor sortea el lado del ganador en cada nueva selección y mantiene el resultado hasta cambiar de categoría. Antes de revelar se muestran ambos puestos y el `VS`; al revelar desaparecen el segundo puesto y el `VS`, y el recuadro del ganador se centra en la escena con el título alineado arriba, manteniendo el ámbar y los fuegos. Las categorías largas deben envolver el título sin cortarlo. La frase icónica solo muestra al ganador.
 
 ## Ronda 7 (pedida por el usuario)
 
@@ -97,6 +98,6 @@ Pedido: «los colores principales sean los de navidad. Pero que sean oscuros» p
 
 ## Open decisions
 
-- Contenido de "Premios Sistemas": lo define el usuario más adelante. La escena existe con estado vacío honesto.
+- Una mecánica adicional de entrega o de apuestas para los "Premios Sistemas"; no se implementa en este paso.
 - Fecha de inicio, itinerario, juegos y participantes reales: los carga el operador. Los datos de ejemplo se marcan como tales.
 - Referencia «combate de pureya»: no se conoce; se interpretó como un desempate por duelo pixel. Pendiente de confirmar con el usuario.

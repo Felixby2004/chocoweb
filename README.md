@@ -37,7 +37,7 @@ La primera vez, el servidor arranca con datos de ejemplo y `/control` muestra un
 2. **Datos > Participantes**: pega los nombres, uno por línea.
 3. **Datos > Itinerario**: horas, bloques y la actividad vinculada (o «por sortear»).
 4. **Datos > Actividades**: nombre, tipo, instrucciones, participación abierta o por sorteo, formato individual o por equipos y puntos por puesto y por participar.
-5. **Premios Sistemas**: queda como "Por definir" hasta que cargues las categorías.
+5. **Premios Sistemas**: las 37 categorías y sus resultados iniciales aparecen como cartas, en el orden del Excel. Selecciona una carta para mostrar el enfrentamiento en `/pantalla`; el servidor sortea el lado del ganador y lo conserva hasta seleccionar otra categoría. Antes de revelar se ven ambos recuadros y el `VS`; al revelar desaparecen el segundo puesto y el `VS`, y el recuadro del ganador se centra con el título arriba. «A la frase icónica del año» no tiene segundo puesto.
 
 Abre `/pantalla` en el equipo del proyector y ponla a pantalla completa (F11). Si quieres sonido, enciende `música` y `efectos` en el pie de la pantalla (teclas `M` y `E`; se pueden usar por separado o juntos): el navegador no deja sonar nada sin un gesto, así que la preferencia se guarda pero hay que volver a tocar tras recargar. Si el equipo tiene desactivadas las animaciones del sistema, las ruletas no giran y no hay transiciones entre escenas. Para forzarlas abre `/pantalla?motion=full`.
 
@@ -62,6 +62,8 @@ Se puede volver a sortear jugadores mientras la actividad no esté cerrada. *Des
 El azar sale del servidor (`crypto.randomInt`). Las pantallas solo animan el resultado que el servidor ya decidió.
 
 **Sonido en sala** (panel de la izquierda): «Música» y «Efectos» permiten o silencian cada canal en todas las pantallas abiertas. No pueden encenderlos: cada `/pantalla` los activa con sus propios botones.
+
+**Premios Sistemas**: al seleccionar una carta, `/pantalla` muestra el ganador definitivo y el segundo puesto, en lados sorteados por el servidor y estables hasta otra selección. Antes de revelar se ven ambos recuadros y el `VS`; al revelar desaparecen el segundo puesto y el `VS`, y el recuadro del ganador queda centrado horizontal y verticalmente, con el título centrado arriba y el resaltado ámbar. La categoría de la frase icónica muestra solo al ganador.
 
 **Color de la pantalla** (panel de la izquierda): «Auto» sigue la hora, «Tarde» y «Noche» fijan el color de toda la sala, y las dos horas («Empieza a oscurecer» y «Ya es de noche») marcan entre qué momentos pasa de uno a otro (17:30 y 19:30 por defecto, en la zona horaria del evento). Solo se ve con «Navidad» encendida.
 

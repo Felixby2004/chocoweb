@@ -14,6 +14,111 @@ test('arranca con datos de ejemplo marcados como tales', () => {
   assert.equal(s.state.scene, 'contador');
 });
 
+test('el estado inicial incluye 37 categorías de Premios Sistemas', () => {
+  const prizes = fresh().state.prizes;
+  assert.equal(prizes.length, 37);
+  assert.ok(prizes.every((prize) => prize.winner && prize.runnerUp !== undefined));
+  assert.equal(prizes.find((prize) => prize.title === 'A LA FRASE ICÓNICA DEL AÑO').runnerUp, '');
+});
+
+test('seleccionar una carta abre su enfrentamiento y guardar conserva el segundo puesto', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
+  const s = new Store({ dir, rng: (n) => 0 });
+  const prize = s.state.prizes[0];
+
+  s.apply('prizes.select', { id: prize.id });
+  assert.equal(s.state.scene, 'premios');
+  assert.equal(s.state.selectedPrizeId, prize.id);
+  assert.equal(s.state.selectedPrizeWinnerSide, 'left');
+
+  s.apply('prizes.set', { items: s.state.prizes.map(({ id, title, winner }) => ({ id, title, winner })) });
+  assert.equal(s.state.prizes[0].runnerUp, prize.runnerUp);
+  s.flush();
+
+  const reloaded = new Store({ dir });
+  assert.equal(reloaded.state.selectedPrizeId, prize.id);
+  assert.equal(reloaded.state.selectedPrizeWinnerSide, 'left');
+  assert.equal(reloaded.state.prizes[0].runnerUp, prize.runnerUp);
+});
+
+test('el lado del ganador se sortea, se conserva al repetir la carta y cambia al elegir otra', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
+  let draws = 0;
+  const s = new Store({
+    dir,
+    rng: (max) => {
+      assert.equal(max, 2);
+      return draws++ === 0 ? 0 : 1;
+    },
+  });
+  const [first, second] = s.state.prizes;
+
+  s.apply('prizes.select', { id: first.id });
+  assert.equal(s.state.selectedPrizeWinnerSide, 'left');
+  s.apply('prizes.select', { id: first.id });
+  assert.equal(s.state.selectedPrizeWinnerSide, 'left');
+  assert.equal(draws, 1);
+  assert.equal(s.view().selectedPrizeWinnerSide, 'left');
+  assert.equal(s.view({ control: true }).selectedPrizeWinnerSide, 'left');
+
+  s.apply('prizes.select', { id: second.id });
+  assert.equal(s.state.selectedPrizeWinnerSide, 'right');
+  assert.equal(s.view().selectedPrizeWinnerSide, 'right');
+  assert.equal(s.view({ control: true }).selectedPrizeWinnerSide, 'right');
+  s.flush();
+
+  const reloaded = new Store({ dir, rng: () => 0 });
+  assert.equal(reloaded.state.selectedPrizeWinnerSide, 'right');
+  reloaded.apply('prizes.select', { id: second.id });
+  assert.equal(reloaded.state.selectedPrizeWinnerSide, 'right');
+});
+
+test('migra estados de ejemplo anteriores con premios vacíos', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
+  const old = fresh();
+  old.state.v = 1;
+  old.state.prizes = [];
+  old.flush();
+
+  const migrated = new Store({ dir });
+  assert.equal(migrated.state.prizes.length, 37);
+  assert.equal(migrated.state.prizes[0].title, 'AL PAVO/A DEL AÑO');
+
+  migrated.apply('prizes.set', { items: [] });
+  migrated.flush();
+  assert.equal(new Store({ dir }).state.prizes.length, 0);
+});
+
+test('migra categorías guardadas en v2 con los resultados iniciales', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
+  const old = fresh();
+  old.state.v = 2;
+  old.state.prizes = old.state.prizes.map(({ title }) => ({ title, winner: '', revealed: false }));
+  old.state.nextId = 1000;
+  old.flush();
+
+  const migrated = new Store({ dir });
+  assert.equal(migrated.state.v, 4);
+  assert.equal(migrated.state.prizes[0].winner, 'Quezada Rodríguez, Roberto Enrique');
+  assert.equal(migrated.state.prizes[0].runnerUp, 'Villa Valdiviezo, Favian Enrique');
+  assert.equal(migrated.state.nextId, 1037);
+});
+
+test('migra la categoría seleccionada de v3 y persiste el lado sorteado', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chocoweb-'));
+  const old = new Store({ dir, rng: () => 0 });
+  old.state.v = 3;
+  old.state.selectedPrizeId = old.state.prizes[0].id;
+  old.flush();
+
+  const migrated = new Store({ dir, rng: () => 1 });
+  assert.equal(migrated.state.v, 4);
+  assert.equal(migrated.state.selectedPrizeWinnerSide, 'right');
+
+  const reloaded = new Store({ dir, rng: () => 0 });
+  assert.equal(reloaded.state.selectedPrizeWinnerSide, 'right');
+});
+
 test('el flujo completo: juego, jugadores, ganador y deshacer', () => {
   const s = fresh();
   s.apply('draw.game', { gameId: 2 }); // Depura el código: 2 equipos de 3, 2 puntos

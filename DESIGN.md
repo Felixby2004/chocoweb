@@ -251,6 +251,12 @@ El borrador de una actividad vive solo en `/control`; no aparece en la vista pre
 ### Leaderboard
 La pantalla pública muestra las posiciones configuradas por el operador, con puntos en Press Start 2P y nombres en VT323. Los tres primeros llevan retratos y trofeos pixel, con bordes de oro, plata y bronce; el primero queda invertido, con tinta oscura legible. En `/control`, la lista permite buscar, desplegar el historial individual, ajustar puntos con un motivo y deshacer movimientos. Las correcciones permanecen en el historial.
 
+### Cartas de Premios Sistemas
+En `/control`, cada categoría se muestra en una carta seleccionable: espacio de imagen vacío sobre el nombre. Usa fondo cacao elevado, una línea de 1px y VT323; al seleccionarla, la carta activa se invierte como el cursor. El formulario existente conserva la edición de categoría, ganador y revelar.
+
+### Enfrentamiento de Premios Sistemas
+En `/pantalla`, antes de revelar, el título de la categoría va arriba y dos recuadros de esquinas rectas muestran el espacio vacío para imagen y el nombre, separados por `VS`. Al seleccionar una categoría, el servidor sortea si el ganador definitivo aparece a la izquierda o a la derecha y conserva ese lado hasta seleccionar otra; el segundo puesto ocupa el otro recuadro. Al revelar desaparecen el segundo puesto y el `VS`; el recuadro del ganador se centra horizontal y verticalmente en la escena, con el título centrado encima y el nombre en ámbar. El efecto de fuegos se conserva. La frase icónica solo muestra al ganador, centrado.
+
 ### Contador
 Cuatro celdas (`d`, `h`, `m`, `s`) con borde de 1px, cifras en Press Start 2P a 36u y la unidad en VT323 abajo a la derecha. Cuando cambia un segundo, solo las cifras que cambiaron caen un cuarto de su altura en cuatro pasos (`steps(4)`) y pasan de ámbar a blanco. Minutos, horas y días tienen un efecto propio y más fuerte, con tres niveles:
 - **Minuto:** la celda se invierte dos veces, las cifras se mezclan 420ms y se fijan de izquierda a derecha, y 14 cuadrados caen.

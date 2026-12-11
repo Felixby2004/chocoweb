@@ -5,3 +5,4 @@ data/
 .impeccable/build/
 .env
 *.log
+datos-locales/

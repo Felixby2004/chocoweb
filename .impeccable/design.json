@@ -632,6 +632,22 @@
       "css": "*{box-sizing:border-box}.ds-s{--ground:oklch(14.5% 0.012 55);--ink:oklch(98.5% 0.004 85);--ink-2:oklch(86% 0.008 75);--ink-3:oklch(72% 0.01 70);--line:oklch(34% 0.016 55);--line-strong:oklch(52% 0.016 55);--cursor:oklch(98.5% 0.004 85);--on-cursor:oklch(14.5% 0.012 55);--on-cursor-2:oklch(36% 0.014 55);--changed:oklch(84% 0.15 78);--on-changed:oklch(18% 0.03 60);background:var(--ground);color:var(--ink);font-family:'VT323',ui-monospace,monospace;padding:12px}.ds-reel{width:16rem;display:grid}.ds-c{position:relative;display:grid;padding:.7rem 1rem;height:4.4rem;color:var(--ink-3);border-bottom:1px solid var(--line)}.ds-c b{font-size:1.5rem}.ds-c span{font-size:1.1rem}.ds-c i{position:absolute;right:.6rem;bottom:.3rem;font-style:normal;font-size:.75rem;color:var(--on-cursor-2)}.ds-c.is-t{background:var(--cursor);color:var(--on-cursor)}"
     },
     {
+      "name": "Carta de premio",
+      "kind": "custom",
+      "refersTo": "row-cursor",
+      "description": "Carta seleccionable: espacio de imagen vacío y nombre de categoría; la activa se invierte.",
+      "html": "<div class=\"ds-s\"><button class=\"ds-prize\" aria-pressed=\"true\"><div></div><h4>AL MEJOR DELEGADO</h4></button></div>",
+      "css": "*{box-sizing:border-box}.ds-s{--ground:oklch(14.5% 0.012 55);--raise:oklch(19.5% 0.018 52);--ink:oklch(98.5% 0.004 85);--line:oklch(34% 0.016 55);--cursor:oklch(98.5% 0.004 85);--on-cursor:oklch(14.5% 0.012 55);--on-cursor-2:oklch(36% 0.014 55);background:var(--ground);color:var(--ink);font-family:'VT323',ui-monospace,monospace;padding:12px}.ds-prize{display:block;width:10rem;padding:0;background:var(--ground);color:var(--ink);border:1px solid var(--line);border-radius:0;font:inherit;text-align:left;cursor:pointer}.ds-prize[aria-pressed=true]{background:var(--cursor);color:var(--on-cursor)}.ds-prize div{aspect-ratio:4/3;background:var(--raise);border-bottom:1px solid var(--line)}.ds-prize h4{margin:0;padding:.6rem .75rem;font-size:1rem;font-weight:400}"
+    },
+    {
+      "name": "Enfrentamiento de premio",
+      "kind": "custom",
+      "refersTo": "row-changed",
+      "description": "Al revelar desaparecen el segundo puesto y el VS. El recuadro del ganador se centra en la escena, con el título centrado encima y el ámbar activo.",
+      "html": "<div class=\"ds-s\"><div class=\"ds-match\"><figure class=\"ds-contender\"><div></div><figcaption class=\"is-winner\">Ganador definitivo</figcaption></figure></div></div>",
+      "css": "*{box-sizing:border-box}.ds-s{--ground:oklch(14.5% 0.012 55);--raise:oklch(19.5% 0.018 52);--ink:oklch(98.5% 0.004 85);--line:oklch(34% 0.016 55);--changed:oklch(84% 0.15 78);--on-changed:oklch(18% 0.03 60);background:var(--ground);color:var(--ink);font-family:'VT323',ui-monospace,monospace;padding:12px}.ds-match{display:grid;grid-template-columns:minmax(0,30rem);justify-content:center;min-height:32rem;gap:1rem;align-items:center}.ds-contender{display:grid;grid-template-rows:1fr auto;height:14rem;margin:0;border:1px solid var(--line)}.ds-contender div{background:var(--raise);border-bottom:1px solid var(--line)}.ds-contender figcaption{padding:1rem;text-align:center}.ds-contender figcaption.is-winner{background:var(--changed);color:var(--on-changed)}"
+    },
+    {
       "name": "Aviso de datos de ejemplo",
       "kind": "custom",
       "refersTo": "row-changed",

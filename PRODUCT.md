@@ -41,10 +41,11 @@ Confirmado:
 - Sorteo: el servidor elige la actividad y `/pantalla` centra su tarjeta en un carrusel horizontal; después giran hacia abajo las ruletas de jugadores. Un jugador no puede repetirse dentro de la misma partida.
 - Desempate: con un 10 % de probabilidad por sorteo de jugadores (y solo si hay más presentes que puestos) un puesto queda entre dos participantes; el servidor elige el ganador y el tipo de duelo. El duelo se muestra a pantalla completa cuando todas las ruletas se han detenido. Quien pierde no entra a la partida. El operador puede apagar los desempates o forzar uno desde `/control`.
 - Leaderboard individual con historial, ajustes manuales con motivo y deshacer. En una actividad por equipos, cada integrante suma los puntos del puesto de su equipo; en una individual, los puntos se asignan a quienes ocupan cada puesto.
+- Premios Sistemas: el menú muestra las 37 categorías en el orden del Excel; al seleccionar una, `/pantalla` muestra al ganador definitivo y al segundo puesto. El servidor sortea el lado del ganador y lo conserva hasta seleccionar otra categoría. Antes de revelar se ven ambos nombres y el `VS`; al revelar desaparecen el segundo puesto y el `VS`, y el recuadro del ganador se centra horizontal y verticalmente, con el título centrado arriba y el resaltado del botón existente. La frase icónica muestra solo al ganador.
 - Interfaz en español.
 
 Sin definir (no inventar):
-- Contenido y mecánica de los "Premios Sistemas". Se deja un espacio preparado hasta que el usuario lo defina.
+- Una mecánica adicional de entrega o de apuestas para los "Premios Sistemas". No se implementa en este paso.
 - Fecha y hora reales del inicio, itinerario real, lista real de participantes y catálogo real de juegos. Hay datos de ejemplo, marcados como de ejemplo, que se reemplazan desde `/control`.
 - Si quien ya jugó puede salir en otros juegos. Por defecto sí puede, con una opción para excluirlo.
 - Qué referencia exacta quiso el usuario con «el combate de pureya entre números cuando quedaban empatados». Se interpretó como un desempate entre dos candidatos resuelto con un duelo corto y animado; si era otra mecánica, se ajusta.
