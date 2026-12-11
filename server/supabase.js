@@ -6,16 +6,31 @@ export const PHOTO_LIMIT = 8 * 1024 * 1024;
 const BUCKET = 'chocoweb-premios';
 
 export function createSupabase({ url, key, fetcher = fetch } = {}) {
-  if (!url || !key) throw new Error('Configura SUPABASE_URL y SUPABASE_SECRET_KEY.');
+  const token = key?.trim();
+  if (!url?.trim() || !token) throw new Error('Configura SUPABASE_URL y SUPABASE_SECRET_KEY.');
   const endpoint = new URL(url.trim());
   if ((endpoint.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(endpoint.hostname)) ||
       endpoint.username || endpoint.password || endpoint.pathname !== '/' || endpoint.search || endpoint.hash) {
     throw new Error('SUPABASE_URL debe ser el origen del proyecto.');
   }
   const origin = endpoint.origin;
-  key = key.trim();
-  const credentials = { apikey: key };
-  if (key.startsWith('eyJ')) credentials.Authorization = 'Bearer ' + key;
+  const credentials = { apikey: token };
+  if (!token.startsWith('sb_secret_')) {
+    let role;
+    const parts = token.split('.');
+    if (parts.length === 3) {
+      try {
+        // Solo identifica el tipo de clave. Supabase verifica la firma.
+        role = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))?.role;
+      } catch {
+        // Una carga ilegible no corresponde a una clave heredada válida.
+      }
+    }
+    if (role !== 'service_role') {
+      throw new Error('Usa en SUPABASE_SECRET_KEY una clave sb_secret_ de servidor o la clave heredada service_role.');
+    }
+    credentials.Authorization = 'Bearer ' + token;
+  }
 
   async function request(path, { method = 'GET', body, headers = {}, allowMissing = false } = {}) {
     const json = body !== undefined && !Buffer.isBuffer(body);

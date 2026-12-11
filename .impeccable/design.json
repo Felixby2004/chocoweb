@@ -678,7 +678,7 @@
       "La arena de actividades usa herramientas pixeladas por tema. En el cierre, cada ganador aparece con su nombre y su puntaje.",
       "En Vercel, el proyector y la vista previa leen por HTTP la misma versión del evento y las mismas marcas de tiempo. Si se abre una pantalla después de la animación de victoria, el servidor puede llevarla directamente al Top 5.",
       "Al enviar el acceso de /control, el navegador vuelve al panel por GET. Si hay un error de acceso o la base de datos no responde, el aviso aparece en el mismo formulario.",
-      "La vista de jugador comparte la paleta navideña, la guirnalda y la nieve de la sala. La página de entrada muestra el saldo y enlaza las apuestas de actividades cuando están disponibles.",
+      "La vista de jugador comparte la paleta navideña, la guirnalda y la nieve de la sala. El saldo enlaza a las apuestas de actividades. En Apuestas, un aviso indica si no hay una ronda en curso.",
       "El botón primario Iniciar sesión con Google usa Press Start 2P y muestra debajo Entra con tu correo UNITRU en VT323. Aparece desde la primera carga.",
       "El contador se interrumpe de vez en cuando con pequeñas obras de teatro pixel (copa, pulso con ambulancia, zancudo, protesta, Claude morado, Papá Noel, clase) con tintes de personaje que solo existen dentro de sus dibujos.",
       "El carrusel horizontal muestra la actividad elegida por el servidor; las ruletas de jugadores siguen bajando. El leaderboard añade retratos y trofeos pixel a los tres primeros.",

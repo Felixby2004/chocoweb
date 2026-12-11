@@ -101,7 +101,7 @@ Pedido: «los colores principales sean los de navidad. Pero que sean oscuros» p
 - La arena usa personajes pixelados más grandes, con herramientas y movimientos de la actividad. El operador puede elegir el estilo. La vista previa y el movimiento reducido conservan la composición fija.
 - Al terminar la actividad, la victoria destaca el nombre y los puntos de cada ganador, incluso si jugó en equipo. El servidor pasa a ambas vistas al Top 5 individual tras la tabla de puestos.
 - El itinerario cuenta hasta la hora del bloque en la fecha local del evento. Al cambiar varias veces de escena durante una transición, la pantalla muestra la última selección.
-- La vista móvil `/jugador` usa la paleta navideña y las dos tipografías. El jugador se identifica con Google y guarda su nombre una vez. El saldo abre la vista y las apuestas de actividades se consultan aparte.
+- La vista móvil `/jugador` usa la paleta navideña y las dos tipografías. El jugador se identifica con Google y guarda su nombre una vez. El saldo enlaza a las apuestas de actividades, donde se muestra un aviso si no hay una ronda en curso.
 - La entrada de jugador muestra desde la primera carga el botón pixelado de Google y la indicación del correo UNITRU debajo, incluso si los datos del evento tardan en responder.
 - En Vercel, el proyector y la vista previa consultan por HTTP el mismo estado de Supabase. Las marcas de tiempo del servidor indican dónde se retoma la animación y cuándo aparece el Top 5.
 - El acceso del operador vuelve a `/control` con una petición `GET` después de enviar el formulario. Si la entrada falla o la base de datos no responde, el aviso se muestra en el formulario.

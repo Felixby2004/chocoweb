@@ -256,7 +256,7 @@ Al enviar el acceso de `/control`, el navegador vuelve al panel por `GET`. Si ha
 
 ### Jugador
 
-`/jugador` usa las mismas líneas rectas y tipografías del panel. Con Navidad sigue la paleta verde pino de tarde y azul de noche de la sala, con guirnalda y nieve pixeladas; el movimiento reducido deja el marco quieto. La vista principal muestra el saldo. Las apuestas de actividades tienen su propia vista.
+`/jugador` usa las mismas líneas rectas y tipografías del panel. Con Navidad sigue la paleta verde pino de tarde y azul de noche de la sala, con guirnalda y nieve pixeladas; el movimiento reducido deja el marco quieto. La vista principal muestra el saldo y enlaza a las apuestas de actividades. En Apuestas, el aviso «Por ahora no hay apuestas abiertas» aparece si no hay una ronda en curso.
 
 Antes de iniciar sesión, el botón primario «Iniciar sesión con Google» se lee en Press Start 2P, con «Entra con tu correo UNITRU» debajo en VT323. El botón se muestra desde la primera carga, aunque los datos del evento tarden en llegar.
 

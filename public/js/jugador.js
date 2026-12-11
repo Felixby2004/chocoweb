@@ -55,7 +55,9 @@ function render(state) {
     return;
   }
   lastRender = key;
-  mount(markets, html`${state.markets.length ? state.markets.map((m) => {
+  const hasRound = state.markets.some((market) => market.status === 'open' || market.status === 'locked');
+  mount(markets, html`${!hasRound && html`<p class="muted">Por ahora no hay apuestas abiertas.</p>`}
+  ${state.markets.map((m) => {
     const open = m.status === 'open';
     const ticket = m.ticket;
     const name = ticket && m.options.find((o) => o.id === ticket.optionId)?.label;
@@ -70,7 +72,7 @@ function render(state) {
           <label>Puntos a apostar<input type="number" min="1" max="${state.points}" step="1" name="stake" required inputmode="numeric"></label>
           <button>Apostar puntos</button></form>` : html`<p>${open ? 'Saldo insuficiente para apostar.' : 'Apuestas cerradas.'}</p>`}
     </section>`;
-  }) : html`<p class="muted">Todavía no hay apuestas abiertas.</p>`}`);
+  })}`);
 }
 
 async function refresh() {
@@ -98,7 +100,7 @@ async function refresh() {
     const first = $('#balance').hidden;
     $('#profile').hidden = !data.needsName;
     $('#balance').hidden = !ready;
-    $('#player-nav').hidden = !ready || (!betsPage && !data.hasBets);
+    $('#player-nav').hidden = !ready;
     if (!data.authenticated) {
       markets.replaceChildren();
       lastRender = '';

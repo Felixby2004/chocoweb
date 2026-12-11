@@ -32,6 +32,39 @@ async function boot(t, fixture, { fetcher, playerOAuth } = {}) {
   return { base, get, post, command: (name, payload) => post('/control/comando', { name, payload }, cookie), cookie };
 }
 
+test('Supabase rechaza claves públicas y envía la credencial de servidor según su tipo', async () => {
+  const url = 'https://chocoweb-pruebas.supabase.co';
+  const jwt = (role) => 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ role })).toString('base64url') + '.firma';
+  const fetcher = async (_url, { headers }) => Response.json([{ data: headers }]);
+  assert.throws(() => createSupabase({ url, key: 'sb_publishable_pruebas' }), /clave sb_secret_ de servidor/);
+  assert.throws(() => createSupabase({ url, key: jwt('anon') }), /clave sb_secret_ de servidor/);
+  assert.deepEqual((await createSupabase({ url, key: 'sb_secret_pruebas', fetcher }).read()).data, { apikey: 'sb_secret_pruebas' });
+  const legacy = jwt('service_role');
+  assert.deepEqual((await createSupabase({ url, key: legacy, fetcher }).read()).data, { apikey: legacy, Authorization: 'Bearer ' + legacy });
+});
+
+test('el primer jugador se inscribe en una base vacía y vuelve al saldo en otra sesión', async (t) => {
+  const fixture = await fakeSupabase();
+  t.after(fixture.close);
+  const first = await boot(t, fixture);
+  const second = await boot(t, fixture);
+  const auth = createPlayerAuth({ secret });
+  const identity = { sub: 'unitru-primer-ingreso', email: 'prueba@unitru.edu.pe' };
+  const cookie = () => PLAYER_COOKIE + '=' + auth.issue(identity);
+  const initial = cookie();
+  assert.equal(fixture.row, null);
+  const pending = await (await first.get('/jugador/estado', initial)).json();
+  assert.equal(pending.needsName, true);
+  assert.deepEqual(fixture.row.data.participants, []);
+  assert.equal((await first.post('/jugador/nombre', { name: 'Ana María Ramos Pérez' }, initial)).status, 200);
+  const returning = await (await second.get('/jugador/estado?vista=apuestas', cookie())).json();
+  assert.deepEqual({ needsName: returning.needsName, name: returning.name, points: returning.points, markets: returning.markets }, {
+    needsName: undefined, name: 'Ana María Ramos Pérez', points: 1000, markets: [],
+  });
+  assert.equal((await second.post('/jugador/nombre', { name: 'Otro Nombre' }, cookie())).status, 409);
+  assert.equal(fixture.row.data.participants.length, 1);
+});
+
 test('instancias distintas comparten las escenas, el resultado y el Top 5', async (t) => {
   const fixture = await fakeSupabase({ data: fixtureStore().state });
   t.after(fixture.close);

@@ -69,6 +69,8 @@ El formulario de `/control` envía la contraseña a `POST /control/login`. El se
 
 Si `/healthz` devuelve `503`, abre **Logs** en el proyecto de Vercel y busca el error de Supabase de esa petición. Un `401` o `403` pide revisar que la clave secreta de **Production** pertenezca al mismo proyecto que `SUPABASE_URL`. Si aparece `PGRST202` o `PGRST205`, confirma que la Data API está habilitada y ejecuta la migración SQL en ese proyecto. Si hay un error de conexión, comprueba la URL y que el proyecto de Supabase esté activo. Cuando `/healthz` responda `{"ok":true,...}`, prueba el formulario de control. [Códigos de la API de Supabase](https://supabase.com/docs/guides/api/rest/postgrest-error-codes)
 
+Si los logs muestran `401 (42501)`, copia la clave **Secret** (`sb_secret_…`) de **Supabase → Project Settings → API Keys** en `SUPABASE_SECRET_KEY` de **Vercel → Production**. Vuelve a desplegar para aplicar el cambio. En el SQL Editor puedes ejecutar [la comprobación de permisos](supabase/verificar-permisos.sql). Si faltan permisos u objetos, vuelve a ejecutar la [migración](supabase/migrations/20261211000000_chocoweb.sql) en ese proyecto. El servidor prepara el estado inicial en una base vacía y guarda los perfiles en `chocoweb_state`.
+
 La página de `/jugador` muestra el botón **Iniciar sesión con Google** con la indicación «Entra con tu correo UNITRU» debajo. Puedes abrir el acceso con Google mientras se recupera la conexión con los datos del evento. Para cargar el perfil y el saldo, Supabase tiene que estar disponible.
 
 [Importar un repositorio a Vercel](https://vercel.com/docs/git/vercel-for-github) · [Claves de API en Supabase](https://supabase.com/docs/guides/api/api-keys)
@@ -132,7 +134,7 @@ Este ensayo corre en la misma computadora, sin desplegar la aplicación. Para co
 
 ## Saldo y apuestas
 
-`/jugador` muestra el saldo. El enlace **Apuestas de actividades** lleva a una vista aparte mientras hay apuestas en curso. Cada persona empieza con 1.000 puntos y puede hacer una apuesta por ronda. Después de confirmar a los participantes o publicar una actividad abierta, usa **Abrir apuestas**. Al cerrar la actividad se devuelve la apuesta a quienes acertaron y se distribuye el pozo de los perdedores en proporción al monto apostado. Cancelar la apuesta devuelve los puntos.
+`/jugador` muestra el saldo y el enlace **Apuestas de actividades**. En esa vista puedes apostar cuando hay una ronda abierta. Si no la hay, aparece un aviso y puedes consultar tus apuestas anteriores. Cada persona empieza con 1.000 puntos y puede hacer una apuesta por ronda. Después de confirmar a los participantes o publicar una actividad abierta, usa **Abrir apuestas** desde `/control`. Al cerrar la actividad se devuelve la apuesta a quienes acertaron y se distribuye el pozo de los perdedores en proporción al monto apostado. Cancelar la apuesta devuelve los puntos.
 
 ## Limpiar y restaurar datos de prueba
 
