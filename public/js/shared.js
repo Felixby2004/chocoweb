@@ -10,6 +10,15 @@ export const SCENE_LABEL = {
   premios: 'Premios Sistemas',
 };
 
+export function activityTypeKey(type) {
+  if (type === 'dinamica' || type === 'dinámica') return 'dinamica';
+  return ['juego', 'reto'].includes(type) ? type : 'juego';
+}
+
+export function activityTypeLabel(type) {
+  return { juego: 'juego', dinamica: 'dinámica', reto: 'reto' }[activityTypeKey(type)];
+}
+
 // Duración de los giros en milisegundos. El servidor marca cuándo empieza cada giro;
 // las pantallas animan hasta el resultado que el servidor ya decidió.
 export const SPIN = {
@@ -56,6 +65,38 @@ export function playersSettleMs(d) {
   return d.tie ? spin + DUEL.beat + (DUELS[d.tie.duel]?.ms ?? 0) + DUEL.respin : spin;
 }
 
+// Segundos desde la medianoche en la zona del evento. Se usa para la cuenta del siguiente bloque.
+const dayFormats = new Map();
+function secondsOfDay(ms, tz) {
+  let fmt = dayFormats.get(tz);
+  if (!fmt) {
+    const opts = { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' };
+    try {
+      fmt = new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: tz });
+    } catch {
+      fmt = new Intl.DateTimeFormat('en-GB', opts);
+    }
+    dayFormats.set(tz, fmt);
+  }
+  let h = 0;
+  let m = 0;
+  let s = 0;
+  for (const p of fmt.formatToParts(new Date(ms))) {
+    if (p.type === 'hour') h = Number(p.value);
+    else if (p.type === 'minute') m = Number(p.value);
+    else if (p.type === 'second') s = Number(p.value);
+  }
+  return h * 3600 + m * 60 + s;
+}
+
+// Diferencia en segundos hasta una hora HH:MM del mismo día del evento.
+// Negativa si esa hora ya pasó: el itinerario va atrasado y se muestra así.
+export function secondsUntil(time, tz, now) {
+  const [h, m] = String(time).split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  return h * 3600 + m * 60 - secondsOfDay(now, tz);
+}
+
 // Dirección en hexadecimal de un participante o de un juego: 0x0007.
 export function hex(n, width = 4) {
   return '0x' + Math.max(0, n | 0).toString(16).toUpperCase().padStart(width, '0');
@@ -70,4 +111,178 @@ export function modeText(game) {
     return `por equipos · ${game.teams} equipos de ${game.perTeam}`;
   }
   return `todos contra todos · ${game.players} jugadores`;
+}
+
+// Iconos pixel art de 8x8 para actividades (datos puros).
+export const ACTIVITY_ICONS = {
+  joystick: {
+    label: 'Mando',
+    rows: [
+      '...##...',
+      '...##...',
+      '.######.',
+      '########',
+      '##.##.##',
+      '########',
+      '.######.',
+      '..#..#..',
+    ],
+  },
+  keyboard: {
+    label: 'Teclado',
+    rows: [
+      '........',
+      '########',
+      '#.#.#.#.',
+      '########',
+      '#.#.#.#.',
+      '#..###.#',
+      '########',
+      '........',
+    ],
+  },
+  bug: {
+    label: 'Bug',
+    rows: [
+      '..#..#..',
+      '...##...',
+      '.######.',
+      '#.####.#',
+      '.######.',
+      '#..##..#',
+      '.######.',
+      '..#..#..',
+    ],
+  },
+  terminal: {
+    label: 'Terminal',
+    rows: [
+      '########',
+      '#......#',
+      '#.#....#',
+      '#..#...#',
+      '#.#....#',
+      '#..###.#',
+      '#......#',
+      '########',
+    ],
+  },
+  brush: {
+    label: 'Pincel',
+    rows: [
+      '......##',
+      '.....###',
+      '....###.',
+      '...##...',
+      '..##....',
+      '.###....',
+      '###.....',
+      '##......',
+    ],
+  },
+  network: {
+    label: 'Red',
+    rows: [
+      '...##...',
+      '...##...',
+      '...##...',
+      '.######.',
+      '.#....#.',
+      '##....##',
+      '##....##',
+      '........',
+    ],
+  },
+  mask: {
+    label: 'Máscara',
+    rows: [
+      '.######.',
+      '########',
+      '#.#..#.#',
+      '########',
+      '###..###',
+      '.######.',
+      '..####..',
+      '........',
+    ],
+  },
+  gift: {
+    label: 'Regalo',
+    rows: [
+      '..#..#..',
+      '.######.',
+      '########',
+      '###..###',
+      '###..###',
+      '########',
+      '########',
+      '........',
+    ],
+  },
+  trophy: {
+    label: 'Trofeo',
+    rows: [
+      '.######.',
+      '########',
+      '#.####.#',
+      '#.####.#',
+      '.######.',
+      '..####..',
+      '...##...',
+      '.######.',
+    ],
+  },
+  bolt: {
+    label: 'Rayo',
+    rows: [
+      '....###.',
+      '...###..',
+      '..###...',
+      '.######.',
+      '...###..',
+      '..###...',
+      '.###....',
+      '.#......',
+    ],
+  },
+  star: {
+    label: 'Estrella',
+    rows: [
+      '...##...',
+      '...##...',
+      '########',
+      '.######.',
+      '..####..',
+      '.##..##.',
+      '##....##',
+      '........',
+    ],
+  },
+  dice: {
+    label: 'Dado',
+    rows: [
+      '########',
+      '#......#',
+      '#.#..#.#',
+      '#......#',
+      '#..##..#',
+      '#......#',
+      '#.#..#.#',
+      '########',
+    ],
+  },
+};
+
+export const ACTIVITY_ICON_KEYS = Object.keys(ACTIVITY_ICONS);
+
+export function defaultActivityIcon(type) {
+  const key = activityTypeKey(type);
+  if (key === 'dinamica') return 'mask';
+  if (key === 'reto') return 'bolt';
+  return 'joystick';
+}
+
+export function normalizeActivityIcon(icon, type) {
+  const key = String(icon ?? '').trim();
+  return Object.hasOwn(ACTIVITY_ICONS, key) ? key : defaultActivityIcon(type);
 }

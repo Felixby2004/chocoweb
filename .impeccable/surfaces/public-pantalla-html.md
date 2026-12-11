@@ -35,7 +35,7 @@ OWN-WORLD: Negro cacao (casi negro con matiz marrón), superficies elevadas en m
 
 STORY: La sala entiende en un vistazo qué pasa ahora (la fila invertida) y qué viene. El operador ve en `/control` exactamente lo que ve la sala, y cada botón dice qué cambia en pantalla. En el sorteo, la sala ve que el juego y los jugadores salen de columnas de memoria que caen y se detienen en la fila marcada.
 
-FIRST VIEWPORT: `/pantalla` abre en la escena de contador: sin título, cuatro cifras gigantes en Press Start 2P en una cuadrícula de 2×2 (días, horas, minutos, segundos) con la unidad abajo a la derecha de cada celda, y debajo una línea de dirección con el tiempo restante en hexadecimal. Arriba, el prompt `main/chocoweb # Chocolatada de Sistemas` y la hora. `/control` abre en En vivo: a la izquierda el monitor 16:9 con la sala en vivo y la barra de pestañas de paneles; a la derecha el panel activo con su botón "Mostrar en pantalla".
+FIRST VIEWPORT: `/pantalla` abre en la escena de contador: sin título, cuatro cifras gigantes en Press Start 2P en una cuadrícula de 2×2 (días, horas, minutos, segundos) con la unidad abajo a la derecha de cada celda, y debajo una línea de dirección con el tiempo restante en hexadecimal. Arriba, el prompt `main/chocoweb # Premios Sistemas` y la hora. `/control` abre en En vivo: a la izquierda el monitor 16:9 con la sala en vivo y la barra de pestañas de paneles; a la derecha el panel activo con su botón "Mostrar en pantalla".
 
 FORM: Volcado de memoria (hex dump), puesto 4 de 7 en mi lista de candidatos del marco pinneado (tabla de concurso, diff de git, diagnóstico de compilador, volcado de memoria, página man, molde de chocolate, listado de impresora). seed:6d6e2b14ddc39738. La asignación gobierna la topología (dirección + contenido en cada fila), el cursor invertido y las ruletas como columnas de bytes que caen. Señal propia: las direcciones son reales (índice del participante o hora del itinerario) y el tiempo restante se muestra también en hexadecimal.
 
@@ -43,7 +43,7 @@ FINISH: "unreviewed and undocumented is unfinished; this build ends with the fin
 
 ## Motion and sound (segunda ronda)
 
-- Transición entre escenas: siete efectos (`polvo`, `escalera`, `lluvia`, `volcado`, `barras`, `consola`, `tubo`) elegidos al azar sin repetir el anterior. `?fx=<id>` fuerza uno.
+- Transición entre escenas: ocho efectos (`polvo`, `escalera`, `lluvia`, `volcado`, `barras`, `consola`, `tubo`, `dvd`) elegidos al azar sin repetir el anterior. `?fx=<id>` fuerza uno. `dvd` (séptima ronda) es la larga: ver más abajo.
 - Contador: la cifra que cambia cae en pasos y pasa de ámbar a blanco; minutos, horas y días tienen tres niveles de efecto propio.
 - Sonido: apagado por defecto. Música y efectos son dos canales con su propio botón en el marco inferior de `/pantalla` (teclas `M` y `E`), con WebAudio; `/control` permite o silencia cada uno para la sala.
 - Cuenta final: con 5 minutos o menos la música se pone tensa (128 a 172 BPM) y cada segundo suena como efecto; al empezar, fanfarria y vuelve la calma.
@@ -58,6 +58,43 @@ FINISH: "unreviewed and undocumented is unfinished; this build ends with the fin
 - Drama del duelo (sexta ronda): cada duelo empieza con un cartel `EMPATE` sobre la pantalla vacía, entran los dos, el `VS` golpea, y en el cara a cara la cámara se acerca en pasos con un marco que late al ritmo de la música. El golpe decisivo congela un instante (destello + todo detenido ~150 ms) y trae una palabra grande. Cada duelo dura 2.6 s más (12 a 13 s en total). Cada uno tiene su propia música dramática (`duel-score.js`) que calla la de fiesta mientras dura.
 - Música de fiesta en la escena Sorteo (132 BPM, do mayor, estilo juego de mesa de consola). Prioridad: cuenta final > fiesta > calma. La música baja mientras giran las ruletas y más durante un duelo.
 - Premios Sistemas: seleccionar una carta en `/control` muestra el título de la categoría, el ganador definitivo y el segundo puesto en dos recuadros vacíos separados por `VS`. El servidor sortea el lado del ganador en cada nueva selección y mantiene el resultado hasta cambiar de categoría. Antes de revelar se muestran ambos puestos y el `VS`; al revelar desaparecen el segundo puesto y el `VS`, y el recuadro del ganador se centra en la escena con el título alineado arriba, manteniendo el ámbar y los fuegos. Las categorías largas deben envolver el título sin cortarlo. La frase icónica solo muestra al ganador.
+
+## Ronda 7 (pedida por el usuario)
+
+- Siete sucesos largos en el contador, con personajes a 1.5u por píxel y sus propios tintes (oro, morado, rojo de objeto; solo en sprites): `copa`, `fuerzitas` (pulso, brazo roto, ambulancia), `zancudo` (persecución en dos tiempos con matamoscas o Raid), `meet` (protesta con carteles «QUIERO MI MEET»), `thanos` (Claude morado, hongo, guantelete, chasquido), `noel` (trineos, solo con Navidad) y `clase` (carteles «COMEDOR»). Duran 10 a 22 s, se cortan si cambia la escena y no se pisan con una mascota. `?gag=<id>` fuerza uno.
+- Transición `dvd`: Burpy (babosa de fuego de Bajoterra, en lugar del logo del reproductor) rebota por un escenario negro, cambia de color en cada pared y termina siempre en una esquina (cálculo en `bounce.js`); suena un jingle de logro de 8 bits, aparece «LOGRO DESBLOQUEADO» y recién entonces cambia la escena. 7 a 8 s, peso 0.6, nunca antes del Sorteo ni en la vista previa. `?fx=dvd` la fuerza.
+- Sonido: `fx.skit(<nombre>)` cubre los momentos de los sucesos; `fx.corner()` y `fx.bounce(n)` son de la transición. Medidos con un analizador (ningún pico pasa de 0.37, el jingle de esquina y la fanfarria de la copa rondan 0.04 de RMS); no se han escuchado.
+
+## Ronda 8 (pedida por el usuario): paleta navideña de tarde y noche
+
+Pedido: «los colores principales sean los de navidad. Pero que sean oscuros» porque se proyecta con luz de media tarde y un color claro no se aprecia; «cambiemos el negro por algo más navideño característico»; y «conforme la noche va avanzando, el color vaya cambiando a algo que se vea en la noche. Esto podría forzarse desde /control».
+
+- De tarde, verde pino oscuro (`oklch(23% 0.054 158)`); de noche, azul (`oklch(26% 0.1 262)`), más claro y más saturado porque de noche manda el proyector. Entre los dos, mezcla en OKLab: a mitad de camino sale un azul petróleo. La primera versión de la noche era vino; el usuario pidió que por defecto fuera verde de tarde y azul de noche, y el vino se quitó.
+- Solo reemplaza `--ground`, `--raise`, `--raise-2`, `--line`, `--line-strong`, `--ink-2`, `--ink-3` y los dos tokens de la fila invertida (`--on-cursor`, `--on-cursor-2`). La tinta blanca, el ámbar, la terracota, el oro, el morado, los rojos y verdes decorativos y los de estado no cambian. Se mide que cada tinta pase 7:1 en todo el recorrido.
+- Va atado a «Navidad» (si está apagada, vuelve el negro cacao) y vive solo en `/pantalla`; `/control` y el login siguen en cacao y su vista previa muestra la pantalla con su color. Decisión mía, avisada en la entrega: el pedido dice «los colores principales», y el interruptor de Navidad es la salida si se quiere el negro de antes.
+- `/control > Color de la pantalla`: `Auto` (sigue la hora, por defecto 17:30 a 19:30 en la zona del evento, noche hasta las 05:00), `Tarde`, `Noche`, y las dos horas editables. Ajustes de sala persistentes: `theme`, `nightFrom`, `nightTo`.
+- Forzar un momento distinto cambia el color en 8 pasos de 110 ms; con movimiento reducido o en la vista previa, de una vez. `?theme=tarde|noche|auto|<0 a 1>` ensaya sin tocar `/control`.
+- Las transiciones (`fx.js`) leen los colores al empezar cada una, para cubrir con el fondo del momento.
+
+## Ronda 9 (pedida por el usuario): itinerario en vivo
+
+- El itinerario avanza a mano: **Anterior**, **Siguiente** y **Marcar ahora** en `/control`; no depende del reloj.
+- `/pantalla` muestra el título `Itinerario en vivo`, la fecha del evento, una ventana de 7 bloques, el actual invertido con una placa `ahora`, los pasados tachados, el siguiente marcado y una etiqueta con la actividad vinculada o `por sortear`.
+- Al pie, la cuenta hasta el siguiente bloque en Press Start 2P y una barra de progreso en pasos. Si el bloque se atrasó, la etiqueta dice `Siguiente bloque` y la cuenta muestra el tiempo transcurrido.
+- El estado `por sortear` es un chip de borde discontinuo que late; no usa el token `changed`. El ámbar del byte cambiado sigue reservado para lo que cambió. Con movimiento reducido no laten la etiqueta ni el botón **Iniciar actividad**.
+- En `/control`, el bloque actual se mueve con los botones, el vínculo se edita en **Datos > Itinerario** y **Iniciar actividad** deja la actividad elegida en la pestaña Sorteo. El operador decide cuándo sortearla.
+- Las actividades se preparan en privado y solo aparecen al confirmar **Mostrar en pantalla > Actividades / Sorteo**. Las de participación abierta requieren además la acción explícita **Publicar actividad**.
+- El leaderboard muestra los puestos configurados y los puntos; en `/control` se puede consultar el historial por participante, ajustar puntos con motivo y deshacer movimientos o un cierre.
+
+## Ronda 10 (pedida por el usuario): estilo del sorteo, iconos y leaderboard
+
+- En `/pantalla`, el sorteo de actividades se presenta como un carrusel horizontal de tarjetas con dirección, icono pixel art, nombre, formato y etiqueta de tipo. El servidor elige la actividad; el carrusel solo centra esa tarjeta. La elección respeta el tiempo compartido y el movimiento reducido salta directamente al resultado.
+- Las categorías llevan etiquetas explícitas y acentos propios: juego verde `#00e08a`, dinámica ámbar `#ffb020` y reto rojo `#ff3b30`. Los mismos acentos identifican el resumen de actividad en `/control` y la actividad abierta publicada.
+- El ámbar de dinámica es un token de categoría distinto del ámbar `changed`, que sigue reservado para valores recién modificados.
+- Este carrusel no sustituye ni cambia las ruletas de jugadores: siguen cayendo verticalmente.
+- El leaderboard público incorpora retratos y trofeos pixel para los tres primeros, con acentos de oro `#ffd54a`, plata `#c9ced6` y bronce `#d68a4c`. La primera fila sigue invertida y conserva contraste en su texto y trofeo.
+- `/control` refleja las categorías en el resumen de actividad, el selector de iconos en **Datos** y los puestos de podio en las filas del leaderboard.
+- Esta ronda se revisa en tamaños de laptop y proyector (1280×720 y 1920×1080); no amplía el alcance de adaptación responsive.
 
 ## Open decisions
 

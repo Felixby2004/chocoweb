@@ -190,6 +190,131 @@ test('el itinerario valida horas y conserva la actividad actual al reordenar', (
   assert.throws(() => s.apply('itinerary.set', { items: [{ time: '25:00', title: 'X' }] }), /Usa HH:MM/);
 });
 
+test('el itinerario guarda la actividad vinculada y el bloque por sortear', () => {
+  const s = fresh();
+  s.apply('itinerary.set', {
+    items: [
+      { time: '09:00', title: 'Con actividad', activityId: 2, activityPending: false },
+      { time: '10:00', title: 'Por sortear', activityId: null, activityPending: true },
+      { time: '11:00', title: 'Actividad inexistente', activityId: 999, activityPending: false },
+    ],
+  });
+  assert.equal(s.state.itinerary.items[0].activityId, 2);
+  assert.equal(s.state.itinerary.items[0].activityPending, false);
+  assert.equal(s.state.itinerary.items[1].activityId, null);
+  assert.equal(s.state.itinerary.items[1].activityPending, true);
+  assert.equal(s.state.itinerary.items[2].activityId, null);
+  assert.equal(s.state.itinerary.items[2].activityPending, false);
+});
+
+test('preparar un sorteo no cambia la escena ni lo que recibe la pantalla', () => {
+  const s = fresh();
+  s.apply('scene.set', { scene: 'itinerario' });
+  s.apply('draw.prepare', { gameId: 1 });
+  assert.equal(s.state.scene, 'itinerario');
+  assert.equal(s.state.draw, null);
+  assert.equal(s.view().draft, undefined);
+  assert.equal(s.view({ control: true }).draft.chosenBy, 'manual');
+
+  s.apply('scene.set', { scene: 'sorteo' });
+  assert.equal(s.state.scene, 'sorteo');
+  assert.equal(s.state.draw.phase, 'game');
+  assert.equal(s.state.draw.returnScene, 'itinerario');
+  assert.equal(s.state.draw.chosenBy, 'manual');
+  assert.equal(s.view().draw.chosenBy, undefined);
+});
+
+test('transmitir sin borrador solo cambia la escena y cancelar un borrador no la mueve', () => {
+  const s = fresh();
+  s.apply('scene.set', { scene: 'leaderboard' });
+  s.apply('scene.set', { scene: 'sorteo' });
+  assert.equal(s.state.draw, null);
+  s.apply('draw.prepare', { gameId: 1 });
+  s.apply('draw.cancel');
+  assert.equal(s.state.scene, 'sorteo');
+  assert.equal(s.state.draft, null);
+});
+
+test('cierre por puestos registra participación y deshacer revierte el cierre completo', () => {
+  const s = fresh();
+  s.apply('games.set', {
+    games: [{ id: 1, name: 'Reto', format: 'draw', mode: 'ffa', players: 4, pointsByPlace: [10, 5, 2], participationPoints: 1 }],
+  });
+  s.apply('draw.prepare', { gameId: 1 });
+  s.apply('scene.set', { scene: 'sorteo' });
+  s.apply('draw.players');
+  const ids = s.state.draw.players.map((p) => p.participantId);
+  s.apply('draw.close', {
+    placements: [{ place: 1, participantIds: [ids[0]] }, { place: 2, participantIds: [ids[1]] }],
+  });
+  assert.equal(s.state.participants.find((p) => p.id === ids[0]).points, 11);
+  assert.equal(s.state.participants.find((p) => p.id === ids[1]).points, 6);
+  assert.equal(s.state.participants.find((p) => p.id === ids[2]).points, 1);
+  const { closeId } = s.state.draw.result;
+  assert.ok(s.state.log.length > 2);
+  assert.ok(s.state.log.every((entry) => entry.closeId === closeId));
+  assert.equal(s.state.draw.phase, 'result');
+
+  s.apply('points.undo');
+  assert.equal(s.state.participants.find((p) => p.id === ids[0]).points, 0);
+  assert.equal(s.state.participants.find((p) => p.id === ids[1]).points, 0);
+  assert.equal(s.state.participants.find((p) => p.id === ids[2]).points, 0);
+  assert.equal(s.state.draw.phase, 'players');
+  assert.equal(s.state.draw.winner, null);
+  assert.equal(s.state.games[0].played, true);
+});
+
+test('una actividad abierta espera publicación explícita y registra solo participantes elegidos', () => {
+  const s = fresh();
+  s.apply('games.set', {
+    games: [{ id: 1, name: 'Trivia', type: 'reto', format: 'open', pointsByPlace: [10, 5], participationPoints: 2 }],
+  });
+  s.apply('draw.prepare', { gameId: 1 });
+  s.apply('scene.set', { scene: 'sorteo' });
+  assert.equal(s.state.draw.phase, 'game');
+  assert.equal(s.view().draw, null);
+  assert.throws(() => s.apply('draw.close', { participantIds: [1], placements: [{ place: 1, participantIds: [1] }] }), /todavía no está lista/);
+  s.apply('draw.publish');
+  assert.equal(s.state.draw.phase, 'published');
+  assert.equal(s.state.draw.players, null);
+  assert.throws(() => s.apply('draw.players'), /abiertas no sortean/);
+  const ids = [1, 2, 3];
+  s.apply('draw.close', {
+    participantIds: ids,
+    placements: [
+      { place: 1, participantIds: [1, 2] },
+      { place: 2, participantIds: [3] },
+    ],
+  });
+  assert.equal(s.state.participants[0].points, 12);
+  assert.equal(s.state.participants[1].points, 12);
+  assert.equal(s.state.participants[2].points, 7);
+  assert.equal(s.state.participants[3].points, 0);
+});
+
+test('los ajustes manuales requieren motivo y quedan identificados en el historial', () => {
+  const s = fresh();
+  assert.throws(() => s.apply('points.adjust', { id: 1, delta: 1 }), /motivo/);
+  s.apply('points.adjust', { id: 1, delta: -3, note: 'Corrección de resultado' });
+  assert.equal(s.state.participants[0].points, -3);
+  assert.equal(s.state.log.at(-1).kind, 'manual');
+  assert.equal(s.state.log.at(-1).note, 'Corrección de resultado');
+  s.apply('points.undo');
+  assert.equal(s.state.participants[0].points, 0);
+});
+
+test('los juegos antiguos se normalizan a actividades compatibles', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chocoweb-legacy-'));
+  const a = new Store({ dir, rng: () => 0 });
+  a.state.games = [{ id: 1, name: 'Juego viejo', mode: 'ffa', players: 2, points: 7, played: false }];
+  a.flush();
+  const b = new Store({ dir, rng: () => 0 });
+  assert.equal(b.state.games[0].type, 'juego');
+  assert.equal(b.state.games[0].format, 'draw');
+  assert.deepEqual(b.state.games[0].pointsByPlace, [7]);
+  assert.equal(b.state.games[0].participationPoints, 0);
+});
+
 test('puntos manuales y límites', () => {
   const s = fresh();
   s.apply('participants.points', { id: 1, delta: 5 });
@@ -271,6 +396,42 @@ test('la Navidad y las sorpresas de la pantalla se encienden por defecto y se ap
   assert.equal(s.state.settings.surprises, false);
   s.apply('settings.set', { noel: true, surprises: true });
   assert.equal(s.state.settings.noel && s.state.settings.surprises, true);
+});
+
+test('el tema de la noche arranca en auto, de 17:30 a 19:30, y solo acepta valores válidos', () => {
+  const s = fresh();
+  assert.deepEqual(
+    [s.state.settings.theme, s.state.settings.nightFrom, s.state.settings.nightTo],
+    ['auto', '17:30', '19:30'],
+  );
+  s.apply('settings.set', { theme: 'noche' });
+  assert.equal(s.view({ control: false }).settings.theme, 'noche', 'las pantallas reciben el tema');
+  assert.throws(() => s.apply('settings.set', { theme: 'rojo' }), CmdError);
+  assert.equal(s.state.settings.theme, 'noche', 'un tema inválido no cambia nada');
+  s.apply('settings.set', { nightFrom: '18:00', nightTo: '20:15' });
+  assert.deepEqual([s.state.settings.nightFrom, s.state.settings.nightTo], ['18:00', '20:15']);
+  s.apply('settings.set', { nightTo: '21:00' });
+  assert.equal(s.state.settings.nightFrom, '18:00', 'se puede cambiar una sola hora');
+});
+
+test('las horas de la noche van como HH:MM y la de inicio antes que la de cierre', () => {
+  const s = fresh();
+  for (const bad of [{ nightFrom: '6pm' }, { nightTo: '25:00' }, { nightFrom: '' }, { nightFrom: '19:30' }, { nightFrom: '20:00' }, { nightTo: '17:30' }]) {
+    assert.throws(() => s.apply('settings.set', bad), CmdError, JSON.stringify(bad));
+  }
+  assert.deepEqual([s.state.settings.nightFrom, s.state.settings.nightTo], ['17:30', '19:30'], 'lo rechazado no se guarda');
+});
+
+test('un state.json de antes (sin tema) o con horas rotas vuelve a los valores de fábrica', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'choco-theme-'));
+  const a = new Store({ dir, rng: () => 0 });
+  a.state.settings = { music: false, theme: 'verde', nightFrom: 'x', nightTo: '19:30' };
+  a.apply('settings.set', { music: false });
+  a.flush();
+  const b = new Store({ dir, rng: () => 0 });
+  assert.equal(b.state.settings.theme, 'auto');
+  assert.deepEqual([b.state.settings.nightFrom, b.state.settings.nightTo], ['17:30', '19:30']);
+  assert.equal(b.state.settings.music, false, 'lo demás se conserva');
 });
 
 test('draw.players con tie: true guarda el desempate y el ganador ocupa el cupo', () => {

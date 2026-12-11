@@ -24,57 +24,153 @@ export function createNoel({ canvas }) {
   const flake = (anywhere = true) => ({
     x: rand(0, W),
     y: anywhere ? rand(0, H) : rand(-10, 0),
-    vy: rand(7, 18),
-    vx: rand(-2, 2),
-    s: Math.random() < 0.18 ? 2 : 1,
-    a: [0.35, 0.55, 0.8][Math.floor(Math.random() * 3)],
+    vy: rand(8, 20),
+    vx: rand(-2.5, 2.5),
+    s: Math.random() < 0.12 ? 3 : Math.random() < 0.24 ? 2 : 1,
+    a: [0.35, 0.55, 0.85][Math.floor(Math.random() * 3)],
   });
 
   function reset() {
-    flakes = Array.from({ length: 80 }, () => flake());
+    flakes = Array.from({ length: 110 }, () => flake());
   }
 
-  // La guirnalda: cuatro arcos de lado a lado, con foco cada 11 píxeles.
+  // La guirnalda: seis arcos de lado a lado, con focos de cuatro colores.
   const bulbs = [];
   (function layout() {
-    const arcs = 4;
-    const x0 = 6;
-    const x1 = W - 6;
+    const arcs = 6;
+    const x0 = 4;
+    const x1 = W - 4;
     const per = (x1 - x0) / arcs;
     let i = 0;
     for (let a = 0; a < arcs; a++) {
-      for (let k = 0; k <= 5; k++) {
-        if (k === 5 && a < arcs - 1) continue; // el último de un arco es el primero del siguiente
-        const t = k / 5;
+      for (let k = 0; k <= 6; k++) {
+        if (k === 6 && a < arcs - 1) continue;
+        const t = k / 6;
         const x = Math.round(x0 + a * per + t * per);
-        const y = Math.round(1 + 2 * Math.sin(Math.PI * t));
+        const y = Math.round(1 + 3 * Math.sin(Math.PI * t));
         bulbs.push({ x, y, i: i++ });
       }
     }
   })();
 
+  // Estrellitas navideñas en los bordes superiores/laterales.
+  const stars = [
+    { x: 18, y: 12, p: 0 },
+    { x: 46, y: 10, p: 1 },
+    { x: 96, y: 9, p: 2 },
+    { x: 162, y: 11, p: 3 },
+    { x: 224, y: 10, p: 1 },
+    { x: 288, y: 9, p: 2 },
+    { x: 338, y: 11, p: 0 },
+    { x: 366, y: 13, p: 3 },
+  ];
+
   function paintGarland(t) {
+    const pine = color('--noel-green', '#3fae6a');
     const wire = color('--line-strong', '#777');
-    const hues = [color('--noel-red', '#e0483a'), color('--noel-green', '#3fae6a'), color('--ink', '#faf8f3')];
+    const hues = [
+      color('--noel-red', '#e0483a'),
+      color('--noel-green', '#3fae6a'),
+      color('--gold', '#ffd54a'),
+      color('--ink', '#faf8f3'),
+    ];
     const dim = color('--ink-3', '#aaa');
     ctx.globalAlpha = 1;
-    ctx.fillStyle = wire;
-    // el cable: un píxel por columna siguiendo los arcos
-    const arcs = 4;
-    const per = (W - 12) / arcs;
-    for (let x = 6; x <= W - 6; x++) {
-      const t01 = ((x - 6) % per) / per;
-      ctx.fillRect(x, Math.round(2 * Math.sin(Math.PI * t01)), 1, 1);
+    // Cable y ramitas de pino a lo largo de los arcos.
+    const arcs = 6;
+    const per = (W - 8) / arcs;
+    for (let x = 4; x <= W - 4; x++) {
+      const t01 = ((x - 4) % per) / per;
+      const y = Math.round(3 * Math.sin(Math.PI * t01));
+      ctx.fillStyle = wire;
+      ctx.fillRect(x, y, 1, 1);
+      if (x % 3 === 0) {
+        ctx.fillStyle = pine;
+        ctx.fillRect(x, y + 1, 1, 1);
+      }
     }
-    const phase = still ? 0 : Math.floor(t / 600);
+    const phase = still ? 0 : Math.floor(t / 400);
     for (const b of bulbs) {
-      const lit = (b.i + phase) % 3 !== 0;
-      ctx.fillStyle = lit ? hues[b.i % 3] : dim;
-      ctx.globalAlpha = lit ? 1 : 0.35;
+      const lit = (b.i + phase) % 4 !== 0;
+      const col = hues[b.i % hues.length];
+      if (lit) {
+        // Destello pixelado alrededor del foco encendido.
+        ctx.fillStyle = col;
+        ctx.globalAlpha = 0.28;
+        ctx.fillRect(b.x - 2, b.y + 2, 1, 1);
+        ctx.fillRect(b.x + 2, b.y + 2, 1, 1);
+        ctx.fillRect(b.x, b.y + 4, 1, 1);
+      }
+      ctx.fillStyle = lit ? col : dim;
+      ctx.globalAlpha = lit ? 1 : 0.3;
       ctx.fillRect(b.x - 1, b.y + 1, 3, 3); // foco
+      ctx.fillStyle = wire;
+      ctx.globalAlpha = 1;
       ctx.fillRect(b.x, b.y, 1, 1); // casquillo
     }
+    // Estrellitas que titilan.
+    const starPhase = still ? 0 : Math.floor(t / 550);
+    const gold = color('--gold', '#ffd54a');
+    for (const s of stars) {
+      const bright = (s.p + starPhase) % 3 === 0;
+      ctx.fillStyle = gold;
+      ctx.globalAlpha = bright ? 0.85 : 0.2;
+      ctx.fillRect(s.x, s.y, 1, 1);
+      if (bright) {
+        ctx.fillRect(s.x - 1, s.y, 1, 1);
+        ctx.fillRect(s.x + 1, s.y, 1, 1);
+        ctx.fillRect(s.x, s.y - 1, 1, 1);
+        ctx.fillRect(s.x, s.y + 1, 1, 1);
+      }
+    }
     ctx.globalAlpha = 1;
+  }
+
+  function paintCornerTree(x, y, t, flip = false) {
+    const green = color('--noel-green', '#3fae6a');
+    const red = color('--noel-red', '#e0483a');
+    const gold = color('--gold', '#ffd54a');
+    const trunk = color('--gold-dark', '#8b6a3a');
+    const ink = color('--ink', '#faf8f3');
+    const phase = still ? 0 : Math.floor(t / 500);
+    // Estrella arriba del abeto.
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = phase % 2 === 0 ? gold : ink;
+    ctx.fillRect(x + 3, y, 1, 1);
+    // Copa del árbol (7px de ancho, 7px de alto).
+    ctx.fillStyle = green;
+    ctx.fillRect(x + 3, y + 1, 1, 1);
+    ctx.fillRect(x + 2, y + 2, 3, 1);
+    ctx.fillRect(x + 2, y + 3, 3, 1);
+    ctx.fillRect(x + 1, y + 4, 5, 1);
+    ctx.fillRect(x + 1, y + 5, 5, 1);
+    ctx.fillRect(x, y + 6, 7, 1);
+    ctx.fillRect(x, y + 7, 7, 1);
+    // Tronco.
+    ctx.fillStyle = trunk;
+    ctx.fillRect(x + 3, y + 8, 1, 2);
+    // Luces en el árbol.
+    const lights = [
+      [x + 3, y + 2, red],
+      [x + 2, y + 4, gold],
+      [x + 4, y + 5, ink],
+      [x + 1, y + 6, red],
+      [x + 5, y + 7, gold],
+    ];
+    lights.forEach(([lx, ly, col], idx) => {
+      const onLight = (idx + phase) % 2 === 0;
+      ctx.fillStyle = onLight ? col : green;
+      ctx.fillRect(lx, ly, 1, 1);
+    });
+    // Regalo junto al árbol.
+    const gx = flip ? x - 6 : x + 8;
+    const gy = y + 6;
+    ctx.fillStyle = flip ? green : red;
+    ctx.fillRect(gx, gy, 4, 4);
+    ctx.fillStyle = gold;
+    ctx.fillRect(gx + 1, gy, 1, 4);
+    ctx.fillRect(gx, gy + 1, 4, 1);
+    ctx.fillRect(gx + 1, gy - 1, 2, 1);
   }
 
   function frame(now) {
@@ -83,26 +179,35 @@ export function createNoel({ canvas }) {
     const stormy = now < storm;
     ctx.fillStyle = color('--ink', '#faf8f3');
     if (!still) {
-      const want = stormy ? 260 : 80;
+      const want = stormy ? 280 : 110;
       while (flakes.length < want) flakes.push(flake(false));
       const dt = 1 / FPS;
       for (const f of flakes) {
         f.y += f.vy * dt * (stormy ? 3.2 : 1);
-        f.x += (f.vx + (stormy ? -26 : Math.sin(t / 900 + f.y / 30) * 3)) * dt;
+        f.x += (f.vx + (stormy ? -26 : Math.sin(t / 850 + f.y / 28) * 3.5)) * dt;
         if (f.y > H || f.x < -4) {
-          if (flakes.length > 80 && !stormy) f.dead = true;
+          if (flakes.length > 110 && !stormy) f.dead = true;
           else {
             f.y = rand(-8, 0);
             f.x = stormy ? rand(0, W + 60) : rand(0, W);
           }
         }
         ctx.globalAlpha = f.a;
-        ctx.fillRect(Math.floor(f.x), Math.floor(f.y), f.s, f.s);
+        const fx = Math.floor(f.x);
+        const fy = Math.floor(f.y);
+        if (f.s === 3) {
+          ctx.fillRect(fx, fy - 1, 1, 3);
+          ctx.fillRect(fx - 1, fy, 3, 1);
+        } else {
+          ctx.fillRect(fx, fy, f.s, f.s);
+        }
       }
-      if (!stormy && flakes.length > 80) flakes = flakes.filter((f) => !f.dead);
+      if (!stormy && flakes.length > 110) flakes = flakes.filter((f) => !f.dead);
       ctx.globalAlpha = 1;
     }
     paintGarland(t);
+    paintCornerTree(3, H - 11, t, false);
+    paintCornerTree(W - 10, H - 11, t, true);
   }
 
   function start() {

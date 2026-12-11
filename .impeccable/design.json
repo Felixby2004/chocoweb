@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-10T07:55:24Z",
+  "generatedAt": "2026-12-10T23:32:10Z",
   "title": "Design System: Chocoweb",
   "extensions": {
     "colorMeta": {
@@ -273,6 +273,146 @@
           "oklch(87% 0.15 150)",
           "oklch(95% 0.075 150)"
         ]
+      },
+      "gold": {
+        "role": "tertiary",
+        "displayName": "Oro de personaje",
+        "canonical": "oklch(80% 0.13 92)",
+        "tonalRamp": [
+          "oklch(15% 0.065 92)",
+          "oklch(27% 0.13 92)",
+          "oklch(39% 0.13 92)",
+          "oklch(51% 0.13 92)",
+          "oklch(63% 0.13 92)",
+          "oklch(75% 0.13 92)",
+          "oklch(87% 0.13 92)",
+          "oklch(95% 0.065 92)"
+        ]
+      },
+      "gold-light": {
+        "role": "tertiary",
+        "displayName": "Oro claro de personaje",
+        "canonical": "oklch(92% 0.09 98)",
+        "tonalRamp": [
+          "oklch(15% 0.045 98)",
+          "oklch(27% 0.09 98)",
+          "oklch(39% 0.09 98)",
+          "oklch(51% 0.09 98)",
+          "oklch(63% 0.09 98)",
+          "oklch(75% 0.09 98)",
+          "oklch(87% 0.09 98)",
+          "oklch(95% 0.045 98)"
+        ]
+      },
+      "gold-dark": {
+        "role": "tertiary",
+        "displayName": "Oro oscuro de personaje",
+        "canonical": "oklch(60% 0.11 80)",
+        "tonalRamp": [
+          "oklch(15% 0.055 80)",
+          "oklch(27% 0.11 80)",
+          "oklch(39% 0.11 80)",
+          "oklch(51% 0.11 80)",
+          "oklch(63% 0.11 80)",
+          "oklch(75% 0.11 80)",
+          "oklch(87% 0.11 80)",
+          "oklch(95% 0.055 80)"
+        ]
+      },
+      "thanos": {
+        "role": "tertiary",
+        "displayName": "Morado de Claude Thanos",
+        "canonical": "oklch(60% 0.19 305)",
+        "tonalRamp": [
+          "oklch(15% 0.095 305)",
+          "oklch(27% 0.19 305)",
+          "oklch(39% 0.19 305)",
+          "oklch(51% 0.19 305)",
+          "oklch(63% 0.19 305)",
+          "oklch(75% 0.19 305)",
+          "oklch(87% 0.19 305)",
+          "oklch(95% 0.095 305)"
+        ]
+      },
+      "prop-red": {
+        "role": "tertiary",
+        "displayName": "Rojo de objeto",
+        "canonical": "oklch(62% 0.19 27)",
+        "tonalRamp": [
+          "oklch(15% 0.095 27)",
+          "oklch(27% 0.19 27)",
+          "oklch(39% 0.19 27)",
+          "oklch(51% 0.19 27)",
+          "oklch(63% 0.19 27)",
+          "oklch(75% 0.19 27)",
+          "oklch(87% 0.19 27)",
+          "oklch(95% 0.095 27)"
+        ]
+      },
+      "ground-tarde": {
+        "role": "neutral",
+        "displayName": "Verde pino",
+        "canonical": "oklch(23% 0.054 158)",
+        "tonalRamp": [
+          "oklch(15% 0.027 158)",
+          "oklch(27% 0.054 158)",
+          "oklch(39% 0.054 158)",
+          "oklch(51% 0.054 158)",
+          "oklch(63% 0.054 158)",
+          "oklch(75% 0.054 158)",
+          "oklch(87% 0.054 158)",
+          "oklch(95% 0.027 158)"
+        ]
+      },
+      "ground-noche": {
+        "role": "neutral",
+        "displayName": "Azul noche",
+        "canonical": "oklch(26% 0.1 262)",
+        "tonalRamp": [
+          "oklch(15% 0.05 262)",
+          "oklch(27% 0.1 262)",
+          "oklch(39% 0.1 262)",
+          "oklch(51% 0.1 262)",
+          "oklch(63% 0.1 262)",
+          "oklch(75% 0.1 262)",
+          "oklch(87% 0.1 262)",
+          "oklch(95% 0.05 262)"
+        ]
+      },
+      "activity-game": {
+        "role": "tertiary",
+        "displayName": "Categoría juego",
+        "canonical": "#00e08a"
+      },
+      "activity-dynamic": {
+        "role": "tertiary",
+        "displayName": "Categoría dinámica",
+        "canonical": "#ffb020"
+      },
+      "activity-challenge": {
+        "role": "tertiary",
+        "displayName": "Categoría reto",
+        "canonical": "#ff3b30"
+      },
+      "leader-first": {
+        "role": "tertiary",
+        "displayName": "Podio, primer puesto",
+        "canonical": "#ffd54a"
+      },
+      "leader-second": {
+        "role": "tertiary",
+        "displayName": "Podio, segundo puesto",
+        "canonical": "#c9ced6"
+      },
+      "leader-third": {
+        "role": "tertiary",
+        "displayName": "Podio, tercer puesto",
+        "canonical": "#d68a4c"
+      },
+      "leader-first-on-cursor": {
+        "role": "tertiary",
+        "displayName": "Primer puesto sobre cursor invertido",
+        "canonical": "#806000"
       }
     },
     "typographyMeta": {
@@ -290,15 +430,23 @@
       },
       "lead": {
         "displayName": "Lead",
-        "purpose": "Filas del itinerario, del leaderboard y de premios, en VT323."
+        "purpose": "Títulos del itinerario, filas del leaderboard y de premios, en VT323."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Nombres en las ruletas de jugadores y textos de apoyo, en VT323."
+        "purpose": "Nombres en las ruletas de jugadores, fecha del itinerario y textos de apoyo, en VT323."
       },
       "meta": {
         "displayName": "Meta",
         "purpose": "Marco superior e inferior, direcciones, rev y etiquetas de unidad, en VT323."
+      },
+      "itinerary-chip": {
+        "displayName": "Etiqueta de actividad",
+        "purpose": "Chip del itinerario con la actividad o por sortear, en VT323; el pendiente usa borde discontinuo y no ámbar."
+      },
+      "itinerary-count": {
+        "displayName": "Cuenta del siguiente bloque",
+        "purpose": "Tiempo hasta el próximo bloque del itinerario, en Press Start 2P."
       },
       "control-body": {
         "displayName": "Control body",
@@ -345,8 +493,8 @@
       },
       {
         "name": "scene-transition",
-        "value": "380ms cubre + 420ms revela",
-        "purpose": "Siete efectos de pixel y consola al azar, sin repetir el anterior; no se usan con movimiento reducido."
+        "value": "380ms cubre + 420ms revela (dvd: 7 a 8 s)",
+        "purpose": "Ocho efectos de pixel y consola al azar, sin repetir el anterior. Siete duran menos de un segundo; `dvd` (Burpy rebotando hasta caer en una esquina exacta, con jingle de logro y placa «LOGRO DESBLOQUEADO») dura 7 a 8 s, pesa 0.6, no sale antes del Sorteo ni en la vista previa. No se usan con movimiento reducido."
       },
       {
         "name": "mascot-walk",
@@ -375,19 +523,42 @@
       },
       {
         "name": "gags",
-        "value": "cada 35 a 75 s en la escena del contador",
-        "purpose": "Letra que se suelta, dígito que explota, glitch, regalo, ventisca o pelea Codex contra Claude."
+        "value": "cada 35 a 75 s en la escena del contador; los largos duran 10 a 22 s",
+        "purpose": "Letra que se suelta, dígito que explota, glitch, regalo, ventisca o pelea Codex contra Claude; y siete sucesos largos con personajes: copa, fuerzitas con ambulancia, zancudo, meet, Claude morado (Thanos), Papá Noel en trineo y clase. Solo en el contador; se cortan si cambia la escena."
       },
       {
         "name": "duel-score",
         "value": "programada entera al arrancar el duelo (12 a 13 s)",
         "purpose": "Música dramática propia de cada duelo, compuesta contra su guion: barrido, golpe del cartel, motivo y latido, silencio antes de la señal, golpe, resolución al aparecer el ganador. Calla la música de la sala mientras suena."
+      },
+      {
+        "name": "dvd-bounce",
+        "value": "38 a 66u/s en x, 24 a 50u/s en y, 4.8 a 6 s, pasos de 0.5u",
+        "purpose": "Burpy rebota por el escenario negro con un recorrido calculado en bounce.js: los dos ejes llegan a un extremo a la vez, así que siempre cae en una esquina. Cada pared cambia el color del cuerpo y destella; la esquina trae jingle, un destello de 400ms al 40 %, confeti y una placa."
+      },
+      {
+        "name": "itinerary-pulse",
+        "value": "steps(2) 1s la etiqueta, 1.1s el botón",
+        "purpose": "La etiqueta por sortear y el botón Iniciar actividad laten suavemente; con movimiento reducido no laten. El botón no baja de 0.72 de opacidad."
+      },
+      {
+        "name": "itinerary-progress",
+        "value": "steps(8) 500ms",
+        "purpose": "La barra de progreso del itinerario avanza en pasos al cambiar de bloque."
       }
     ],
     "breakpoints": [
       {
+        "name": "control-wide",
+        "value": "80rem"
+      },
+      {
         "name": "control-narrow",
         "value": "62rem"
+      },
+      {
+        "name": "control-row-stack",
+        "value": "48rem"
       },
       {
         "name": "control-phone",
@@ -417,16 +588,32 @@
       "kind": "input",
       "refersTo": "button",
       "description": "Campo de texto con etiqueta arriba.",
-      "html": "<div class=\"ds-s\"><label class=\"ds-f\"><span>Nombre del evento</span><input class=\"ds-i\" value=\"Chocolatada de Sistemas\"></label></div>",
+      "html": "<div class=\"ds-s\"><label class=\"ds-f\"><span>Nombre del evento</span><input class=\"ds-i\" value=\"Premios Sistemas\"></label></div>",
       "css": "*{box-sizing:border-box}.ds-s{--ground:oklch(14.5% 0.012 55);--ink:oklch(98.5% 0.004 85);--ink-2:oklch(86% 0.008 75);--ink-3:oklch(72% 0.01 70);--line:oklch(34% 0.016 55);--line-strong:oklch(52% 0.016 55);--cursor:oklch(98.5% 0.004 85);--on-cursor:oklch(14.5% 0.012 55);--on-cursor-2:oklch(36% 0.014 55);--changed:oklch(84% 0.15 78);--on-changed:oklch(18% 0.03 60);background:var(--ground);color:var(--ink);font-family:'VT323',ui-monospace,monospace;padding:12px}.ds-f{display:grid;gap:.4rem;color:var(--ink-2);max-width:22rem}.ds-i{background:oklch(19.5% 0.018 52);color:var(--ink);border:1px solid var(--line-strong);border-radius:0;padding:.55rem .75rem;font:inherit}.ds-i:focus-visible{outline:2px solid var(--ink);border-color:var(--ink)}"
     },
     {
       "name": "Fila de lista",
       "kind": "custom",
       "refersTo": "row-cursor",
-      "description": "Itinerario o leaderboard: dirección, contenido y etiqueta. La actual se invierte.",
+      "description": "Itinerario o leaderboard: dirección, contenido y etiqueta o puntaje. La fila actual se invierte.",
       "html": "<div class=\"ds-s\"><ul class=\"ds-l\"><li class=\"ds-r is-p\"><span>0x01</span><b>Bienvenida</b><em>listo</em></li><li class=\"ds-r is-c\"><span>0x02</span><b>Chocolatada</b><em>ahora</em></li><li class=\"ds-r\"><span>0x03</span><b>Juegos</b><em>sigue</em></li></ul></div>",
       "css": "*{box-sizing:border-box}.ds-s{--ground:oklch(14.5% 0.012 55);--ink:oklch(98.5% 0.004 85);--ink-2:oklch(86% 0.008 75);--ink-3:oklch(72% 0.01 70);--line:oklch(34% 0.016 55);--line-strong:oklch(52% 0.016 55);--cursor:oklch(98.5% 0.004 85);--on-cursor:oklch(14.5% 0.012 55);--on-cursor-2:oklch(36% 0.014 55);--changed:oklch(84% 0.15 78);--on-changed:oklch(18% 0.03 60);background:var(--ground);color:var(--ink);font-family:'VT323',ui-monospace,monospace;padding:12px}.ds-l{list-style:none;margin:0;padding:0}.ds-r{display:grid;grid-template-columns:4rem 1fr auto;gap:1rem;padding:.7rem 1rem;border-bottom:1px solid var(--line)}.ds-r span{color:var(--ink-3)}.ds-r em{font-style:normal;color:var(--ink-2)}.ds-r.is-p{color:var(--ink-3)}.ds-r.is-p b{font-weight:400}.ds-r.is-c{background:var(--cursor);color:var(--on-cursor)}.ds-r.is-c span,.ds-r.is-c em{color:var(--on-cursor-2)}"
+    },
+    {
+      "name": "Itinerario en vivo",
+      "kind": "custom",
+      "refersTo": "row-cursor",
+      "description": "Bloque actual invertido con placa ahora, pasados tachados, etiqueta de actividad o por sortear, cuenta al siguiente bloque y barra de progreso.",
+      "html": "<div class=\"ds-s\"><div class=\"ds-it\"><div class=\"ds-h\">Itinerario en vivo<small>viernes, 11 de diciembre</small></div><div class=\"ds-row is-p\"><span>09:00</span><b>Registro</b></div><div class=\"ds-row is-c\"><span>10:00</span><b>Juegos</b></div><div class=\"ds-row\"><span>11:00</span><b>Chocolatada</b><em>siguiente</em></div><div class=\"ds-row\"><span>11:30</span><b>Juegos, ronda 2</b><mark>por sortear</mark></div><div class=\"ds-next\"><span>Siguiente bloque en</span><b>00:12:30</b></div><div class=\"ds-bar\"><i></i></div></div></div>",
+      "css": "*{box-sizing:border-box}.ds-s{--ground:oklch(14.5% 0.012 55);--ink:oklch(98.5% 0.004 85);--ink-2:oklch(86% 0.008 75);--ink-3:oklch(72% 0.01 70);--line:oklch(34% 0.016 55);--line-strong:oklch(52% 0.016 55);--cursor:oklch(98.5% 0.004 85);--on-cursor:oklch(14.5% 0.012 55);--on-cursor-2:oklch(36% 0.014 55);--changed:oklch(84% 0.15 78);--on-changed:oklch(18% 0.03 60);background:var(--ground);color:var(--ink);font-family:'VT323',ui-monospace,monospace;padding:12px}.ds-it{display:grid;gap:.6rem;max-width:42rem}.ds-h{font-family:'Press Start 2P',monospace;font-size:1rem;line-height:1.4}.ds-h small{display:block;margin-top:.5rem;font-family:'VT323',monospace;font-size:1rem;color:var(--ink-2)}.ds-row{position:relative;display:grid;grid-template-columns:4rem 1fr auto;gap:1rem;align-items:center;padding:.6rem .8rem;border-bottom:1px solid var(--line)}.ds-row span{color:var(--ink-3)}.ds-row em{font-style:normal;color:var(--ink-2)}.ds-row.is-p b{color:var(--ink-3);text-decoration:line-through}.ds-row.is-c{background:var(--cursor);color:var(--on-cursor)}.ds-row.is-c span,.ds-row.is-c em{color:var(--on-cursor-2)}.ds-row.is-c::after{content:'ahora';position:absolute;right:.8rem;top:-.8rem;padding:.15rem .4rem;background:var(--on-cursor);color:var(--cursor);font-size:.7rem}.ds-row mark{padding:.1rem .4rem;border:1px dashed var(--ink-2);color:var(--ink-2);background:transparent;font-size:.8rem}.ds-next{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;color:var(--ink-2);font-size:1.1rem}.ds-next b{font-family:'Press Start 2P',monospace;font-size:1.2rem;font-weight:400;color:var(--ink)}.ds-bar{height:.7rem;border:1px solid var(--line-strong)}.ds-bar i{display:block;width:43%;height:100%;background:var(--ink)}"
+    },
+    {
+      "name": "Actividad y resultado",
+      "kind": "custom",
+      "refersTo": "row-cursor",
+      "description": "La actividad abierta muestra instrucciones tras su publicación; el resultado ordena puestos y puntos en filas.",
+      "html": "<div class=\"ds-s\"><div class=\"ds-act\"><span>RETO · ABIERTA</span><h2>Trivia de sistemas</h2><p>Responde en equipo. Duración aproximada: 10 min.</p><ol><li><b>1.º</b><span>Ana y Luis</span><strong>10</strong></li><li><b>2.º</b><span>Eva</span><strong>5</strong></li></ol></div></div>",
+      "css": "*{box-sizing:border-box}.ds-s{--ground:oklch(14.5% 0.012 55);--ink:oklch(98.5% 0.004 85);--ink-2:oklch(86% 0.008 75);--line:oklch(34% 0.016 55);background:var(--ground);color:var(--ink);font-family:'VT323',monospace;padding:12px}.ds-act{display:grid;gap:.7rem;max-width:36rem}.ds-act h2{margin:0;font:400 1rem 'Press Start 2P',monospace}.ds-act p{margin:0;color:var(--ink-2);font-size:1.2rem}.ds-act ol{display:grid;gap:.25rem;margin:0;padding:0;list-style:none}.ds-act li{display:grid;grid-template-columns:3rem 1fr auto;gap:.8rem;padding:.5rem;border-bottom:1px solid var(--line);font-size:1.2rem}.ds-act li b{font-weight:400}.ds-act li strong{font:400 1rem 'Press Start 2P',monospace}"
     },
     {
       "name": "Puntaje cambiado",
@@ -471,23 +658,26 @@
   ],
   "narrative": {
     "northStar": "La consola de la sala",
-    "overview": "Una sala a media luz, un proyector y una consola de juego que alguien dejó abierta en una terminal: un prompt de git arriba, datos en columnas en el medio y una fila invertida que marca dónde está el cursor. El negro es cacao y no azul, el blanco es el texto, y lo demás se resuelve con líneas de un píxel y letras hechas de cuadrados.",
+    "overview": "Una sala a media luz, un proyector y una consola de juego que alguien dejó abierta en una terminal: un prompt de git arriba, datos en columnas en el medio y una fila invertida que marca dónde está el cursor. El fondo es oscuro y con un matiz: cacao en lo básico, verde pino por la tarde y azul cuando cae la noche. El blanco es el texto, y las tarjetas de actividad y el podio usan acentos limitados a su función.",
     "keyCharacteristics": [
       "Dos voces pixel: Press Start 2P para lo que se juega y VT323 para lo que se lee. Los dos solo existen en peso 400.",
-      "Fondo negro cacao y texto blanco. Los dos grises de texto siguen pasando 7:1 sobre el fondo.",
+      "Fondo oscuro con matiz y texto blanco. Con Navidad (lo normal) es verde pino de tarde y pasa a azul de noche; sin Navidad, negro cacao. Los dos grises de texto pasan 7:1 sobre el fondo en toda la transición.",
       "Cero radios, cero sombras. Las superficies se separan con líneas de 1px.",
       "Lo actual se invierte: la fila del cursor es blanca con texto oscuro.",
-      "El marco superior es un prompt de git: `main/chocoweb # Chocolatada de Sistemas`.",
+      "El marco superior es un prompt de git: `main/chocoweb # Premios Sistemas`.",
       "Dos mascotas pixel (Claude en terracota y Codex, una nube con `>_`) cruzan el pie de vez en cuando y a veces pelean. Son adorno que no sale de los datos.",
       "Los números llevan formato de dirección (`0x0004`, `rev 0x0013`) donde ordenan algo, no como adorno.",
       "El contador es el protagonista de su escena: cuatro cifras gigantes en una cuadrícula de 2 por 2.",
       "En Navidad el borde lleva nieve, guirnalda, gorros y regalos con rojo y verde que existen solo para decorar.",
-      "Un empate en el sorteo se resuelve en un duelo pixel a pantalla completa con la inicial de cada nombre sobre la cabeza y un solo ganador."
+      "Un empate en el sorteo se resuelve en un duelo pixel a pantalla completa con la inicial de cada nombre sobre la cabeza y un solo ganador.",
+      "El contador se interrumpe de vez en cuando con pequeñas obras de teatro pixel (copa, pulso con ambulancia, zancudo, protesta, Claude morado, Papá Noel, clase) con tintes de personaje que solo existen dentro de sus dibujos.",
+      "El carrusel horizontal muestra la actividad elegida por el servidor; las ruletas de jugadores siguen bajando. El leaderboard añade retratos y trofeos pixel a los tres primeros.",
+      "Las actividades solo llegan a la sala cuando se transmiten; los resultados y el leaderboard muestran los puntos que decidió el operador."
     ],
     "rules": [
       {
         "name": "The Changed Byte Rule",
-        "body": "El ámbar significa \"esto cambió\". Si un elemento ámbar no cambió, está mal usado. La única extensión es la señal de un duelo (¡FUEGO!, el destello del disparo).",
+        "body": "El token `changed` marca solo lo que acaba de cambiar. No se confunde con los acentos de categoría, aunque la dinámica use otro ámbar (`#ffb020`). La única extensión del token `changed` es la señal de un duelo (¡FUEGO!, el destello del disparo).",
         "section": "colors"
       },
       {
@@ -497,12 +687,27 @@
       },
       {
         "name": "The Status Only Rule",
-        "body": "Verde y rojo no aparecen fuera de estado de conexión, errores y el `[ ok ]` de la consola de transición.",
+        "body": "Los tokens `ok` y `bad` solo indican conexión y errores. Los acentos verde y rojo de actividad viven en sus chips y tarjetas; nunca indican estado.",
+        "section": "colors"
+      },
+      {
+        "name": "The Activity Category Rule",
+        "body": "Verde (`juego`), ámbar (`dinámica`) y rojo (`reto`) solo aparecen en etiquetas y bordes de actividades. Cada etiqueta incluye el nombre del tipo, así que el color no carga el significado por sí solo.",
+        "section": "colors"
+      },
+      {
+        "name": "The Podium Rule",
+        "body": "Oro, plata y bronce solo identifican los tres primeros puestos del leaderboard. La fila seleccionada sigue invertida; sus textos y su trofeo conservan contraste sobre el fondo blanco.",
         "section": "colors"
       },
       {
         "name": "The Mascot Only Rule",
         "body": "La terracota existe para sprites: la mascota de Claude y el bando B de un duelo. En un botón, un borde o un texto está mal usada.",
+        "section": "colors"
+      },
+      {
+        "name": "The Character Ink Rule",
+        "body": "El oro de personaje, el morado y el rojo de objeto viven en la capa `.props` y en el recuadro de Burpy, solo como relleno de píxeles de un personaje o de una cosa. La única excepción de oro es el acento de puesto del leaderboard; usa otro token. Las letras `S`, `N`, `L`, `D` e `Y` son de los duelos y no se reutilizan.",
         "section": "colors"
       },
       {
@@ -517,12 +722,12 @@
       },
       {
         "name": "The Steps Rule",
-        "body": "El movimiento de interfaz se corta en pasos (`steps()`), como un sprite. La excepción es la ruleta, que frena con curva porque es un objeto que cae.",
+        "body": "El movimiento de interfaz se corta en pasos (`steps()`), como un sprite. La ruleta vertical y el carrusel horizontal de actividades son excepciones: ambos animan una elección ya fijada por el servidor.",
         "section": "motion"
       },
       {
         "name": "The Top-Down Rule",
-        "body": "Nada en las ruletas sube. Las cifras del contador también caen, nunca suben.",
+        "body": "Las ruletas de jugadores bajan; nunca suben. Las cifras del contador también caen. El carrusel horizontal solo muestra la actividad elegida por el servidor.",
         "section": "motion"
       },
       {
@@ -542,7 +747,7 @@
       },
       {
         "name": "The Decoration Only Rule",
-        "body": "El rojo y el verde de Navidad son decoración dibujada en pixeles y se apagan con Ambiente > Navidad. Si llevan información, están mal usados.",
+        "body": "El rojo y el verde de Navidad son decoración dibujada en pixeles y se apagan con Ambiente > Navidad. No se reutilizan para categorías, datos o estados.",
         "section": "colors"
       },
       {
@@ -559,6 +764,16 @@
         "name": "The Duel Score Rule",
         "body": "Cada duelo trae su propia música dramática, compuesta contra los tiempos de su guion y programada entera al arrancar: motivo y latido en el cara a cara, silencio justo antes de la señal, estallido y silencio en el impacto, y una frase que resuelve cuando aparece el ganador.",
         "section": "motion"
+      },
+      {
+        "name": "The Dark Ground Rule",
+        "body": "El fondo de /pantalla es siempre oscuro, tanto de tarde (pino) como de noche (azul): con la luz de la tarde sobre el lienzo un tono claro se lava. Pasa de uno a otro por la hora y nunca lleva información. --ground se reemplaza solo en /pantalla y con la Navidad encendida; /control y el login no cambian.",
+        "section": "colors"
+      },
+      {
+        "name": "The Night Brighter Rule",
+        "body": "De noche el fondo sube de claridad y de croma, no baja: en una sala a oscuras el azul se ve más que un verde casi negro. Cada valor nuevo de palette.js debe pasar las pruebas de contraste (tinta 7:1, fila invertida, líneas).",
+        "section": "colors"
       }
     ],
     "dos": [
@@ -567,17 +782,24 @@
       "Do invertir la fila actual con `cursor` y `on-cursor`, una por lista.",
       "Do mostrar direcciones hexadecimales (`0x0004`) solo donde identifican un elemento real, y `rev` en el marco inferior.",
       "Do mantener tinta 3 como el gris más claro bajo: `oklch(72% 0.01 70)` sobre `oklch(14.5% 0.012 55)` pasa 7:1.",
+      "Do mantener los colores de actividad dentro de sus chips y tarjetas, y los colores de podio dentro de los tres primeros puestos.",
+      "Do conservar legible la primera fila invertida del leaderboard; oscurecer su número y trofeo sobre el cursor blanco.",
+      "Do mostrar en el carrusel la actividad elegida por el servidor; mantener las ruletas de jugadores verticales y descendentes.",
       "Do dar una ruta de movimiento reducido a cada animación nueva.",
       "Do probar cualquier escena nueva a 1920×1080 y a 1280×1024 antes de dársela al operador.",
       "Do mantener la mascota pequeña, en el pie y fuera de las transiciones y de las ruletas.",
       "Do que el servidor decida el ganador de un duelo y la animación solo lo cuente.",
       "Do poner la inicial del nombre sobre la cabeza de cada luchador y mantener cada sprite legible a diez metros (24 píxeles de arte a 1.6u).",
-      "Do que el marco que late en el cara a cara siga el mismo ritmo que el latido de la música del duelo."
+      "Do que el marco que late en el cara a cara siga el mismo ritmo que el latido de la música del duelo.",
+      "Do que un suceso largo solo ocurra en el contador, se corte si cambia la escena y deje la capa de personajes como la encontró.",
+      "Do dar a cada personaje de un suceso el espacio de su silueta (20 a 26u entre centros): si dos Claudes se tocan se funden en una barra naranja.",
+      "Do que el rebote de Burpy se calcule en bounce.js y termine en una esquina exacta; la esquina no se deja a la suerte.",
+      "Do mantener cada tinta de la paleta navideña a 7:1 o más sobre su fondo en todo el recorrido de la noche (mínimos medidos: tinta 15.1, tinta 2 12.1, tinta 3 9.0) y dentro de la gama sRGB."
     ],
     "donts": [
       "Don't usar sombras, degradados, texto con degradado, vidrio ni radios mayores que 0.",
-      "Don't pintar en ámbar nada que no haya cambiado.",
-      "Don't usar verde fósforo, lluvia de caracteres de matriz ni neón. Las transiciones pueden verse a hacker, pero con la paleta de cacao, blanco y ámbar.",
+      "Don't pintar con el token `changed` nada que no haya cambiado.",
+      "Don't extender los acentos verdes, rojos o ámbar de las categorías fuera de sus etiquetas y tarjetas, ni usar el ámbar `changed` como decoración. Sin lluvia de caracteres de matriz ni neón.",
       "Don't poner luces, marcos dorados ni destellos en la ruleta: se mueve de arriba hacia abajo y frena.",
       "Don't usar glifos o iconos Unicode como decoración, ni etiquetas pequeñas sobre los títulos (kickers).",
       "Don't poner negritas ni cursivas: las dos fuentes no las tienen y se verían falsas.",
@@ -589,7 +811,11 @@
       "Don't usar rojo o verde de Navidad para estado, datos o texto.",
       "Don't mostrar un duelo con el sorteo en curso, con movimiento reducido ni en la vista previa de /control.",
       "Don't poner campanas, monedas ni destellos de casino en la música de fiesta.",
-      "Don't dejar sonar la música de fiesta debajo de la de un duelo ni arrancar una nota nueva justo antes de la señal de un cara a cara."
+      "Don't dejar sonar la música de fiesta debajo de la de un duelo ni arrancar una nota nueva justo antes de la señal de un cara a cara.",
+      "Don't usar el oro de personaje, el morado ni el rojo de objeto fuera de un dibujo de personaje o de cosa. El oro del podio usa un token distinto y solo marca los tres primeros.",
+      "Don't meter más de dos destellos de pantalla completa por segundo ni acercarlos al blanco pleno: la sala está a media luz.",
+      "Don't sortear la transición `dvd` ante el Sorteo ni en la vista previa de /control: dura demasiado.",
+      "Don't aclarar el fondo de la tarde para \"que se vea más\": se pierde con la misma luz que quiere ganarle. Si hace falta más presencia, sube el croma, no la claridad."
     ]
   }
 }
