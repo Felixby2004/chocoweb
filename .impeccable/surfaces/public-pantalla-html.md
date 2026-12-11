@@ -58,6 +58,8 @@ FINISH: "unreviewed and undocumented is unfinished; this build ends with the fin
 - Drama del duelo (sexta ronda): cada duelo empieza con un cartel `EMPATE` sobre la pantalla vacía, entran los dos, el `VS` golpea, y en el cara a cara la cámara se acerca en pasos con un marco que late al ritmo de la música. El golpe decisivo congela un instante (destello + todo detenido ~150 ms) y trae una palabra grande. Cada duelo dura 2.6 s más (12 a 13 s en total). Cada uno tiene su propia música dramática (`duel-score.js`) que calla la de fiesta mientras dura.
 - Música de fiesta en la escena Sorteo (132 BPM, do mayor, estilo juego de mesa de consola). Prioridad: cuenta final > fiesta > calma. La música baja mientras giran las ruletas y más durante un duelo.
 - Premios Sistemas: al elegir una categoría se proyectan las dos fotos sobre el fondo de la sala, con los nombres debajo. El servidor conserva el orden para que `/pantalla` y la vista previa coincidan. Cada sticker acompaña a su foto y conserva un cuadro fijo con movimiento reducido o en la vista previa. El botón superior revela al ganador con su nombre en ámbar.
+- «A la pareja del año» lleva corazones pixelados sobre ciruela oscuro y «Al borracho del año» lleva jarras pixeladas sobre marrón oscuro. El fondo aparece desde el versus hasta el resultado.
+- En Confesiones, Claude lee papelitos de colores, reacciona y los tira a la papelera. El operador abre la escena desde `/control` y la lectura de las confesiones se hace en persona. La vista previa y el movimiento reducido muestran una pose fija de lectura.
 
 ## Ronda 7 (pedida por el usuario)
 

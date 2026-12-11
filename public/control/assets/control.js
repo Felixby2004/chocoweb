@@ -10,6 +10,7 @@ const TABS = [
   ['sorteo', 'Actividades'],
   ['leaderboard', 'Leaderboard'],
   ['premios', 'Premios Sistemas'],
+  ['confesiones', 'Confesiones'],
   ['musica', 'Música'],
   ['datos', 'Datos'],
 ];
@@ -618,6 +619,13 @@ function panelPremios() {
     </form>`;
 }
 
+function panelConfesiones() {
+  const onScreen = state.scene === 'confesiones';
+  return html`${head('Confesiones', 'confesiones')}
+    <p class="help">Proyecta a Claude leyendo y tirando papelitos. Las confesiones se leen en persona.</p>
+    <button class="btn btn-primary" type="button" data-act="scene" data-scene="confesiones" ${onScreen ? 'disabled' : ''}>Mostrar en pantalla</button>`;
+}
+
 // ---- datos ----
 
 const itRow = (it = {}) => {
@@ -925,6 +933,7 @@ const PANELS = {
   sorteo: panelSorteo,
   leaderboard: panelLeaderboard,
   premios: panelPremios,
+  confesiones: panelConfesiones,
   musica: panelMusica,
   datos: panelDatos,
 };
@@ -1268,7 +1277,7 @@ document.addEventListener('change', (e) => {
   else if (t.matches('[data-prepare="mode"]')) t.closest('.prepare-options').dataset.mode = t.value;
 });
 
-// Teclas 1 a 5 cambian la escena si no se está escribiendo.
+// Las teclas numéricas cambian la escena si no se está escribiendo.
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
   const n = Number(e.key);

@@ -1,6 +1,6 @@
 // Constantes y utilidades que comparten el servidor y los dos clientes.
 
-export const SCENES = ['contador', 'itinerario', 'sorteo', 'leaderboard', 'premios'];
+export const SCENES = ['contador', 'itinerario', 'sorteo', 'leaderboard', 'premios', 'confesiones'];
 
 export const SCENE_LABEL = {
   contador: 'Contador',
@@ -8,6 +8,7 @@ export const SCENE_LABEL = {
   sorteo: 'Sorteo',
   leaderboard: 'Leaderboard',
   premios: 'Premios Sistemas',
+  confesiones: 'Confesiones',
 };
 
 export function activityTypeKey(type) {
@@ -32,6 +33,7 @@ export const DEFAULT_POINTS_BY_PLACE = [100, 50, 25, 0];
 export const STARTING_POINTS = 1000;
 export const RESULT_TIMING = { impact: 780, victory: 4200, summary: 5800 };
 export const PRIZE_TIMING = { roll: 5000, victory: 2400, entrance: 440, cueLag: 1200 };
+export const CONFESSION_TIMING = { step: 80, pick: 800, react: 2160, toss: 3520, land: 4160, cycle: 4800 };
 
 // Desempates. A veces dos candidatos se quedan con un solo cupo y lo deciden en un duelo a pantalla completa.
 // El servidor elige quién gana y qué duelo toca; /pantalla solo lo anima. `ms` es lo que dura el duelo entero

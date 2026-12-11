@@ -680,6 +680,9 @@ export class Store extends EventEmitter {
 const COMMANDS = {
   'scene.set'({ scene }) {
     if (!SCENES.includes(scene)) throw new CmdError('Escena no válida.');
+    if (scene === 'confesiones' && (this.state.scene !== scene || !this.state.confessions)) {
+      this.state.confessions = { startedAt: this.now(), seed: this.rng(0x80000000) };
+    }
     if (scene === 'sorteo') this.transmitDraft();
     if (scene !== 'sorteo' && this.state.draw?.result) this.state.draw.result.advanceAt = null;
     this.state.leaderboard.fromResult = false;

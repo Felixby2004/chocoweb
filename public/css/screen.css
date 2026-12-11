@@ -766,6 +766,34 @@ html.is-reduced .sc-itinerario .it-progress i {
   text-align: center;
   overflow-wrap: anywhere;
 }
+.sc-premios--matchup[data-prize-theme="pareja"] {
+  --prize-ground: #321a2e;
+  --prize-motif: #74354f;
+  --prize-detail: #a0576c;
+}
+.sc-premios--matchup[data-prize-theme="cerveza"] {
+  --prize-ground: #302112;
+  --prize-motif: #87541f;
+  --prize-detail: #b08246;
+}
+.sc-premios--matchup:is([data-prize-theme="pareja"], [data-prize-theme="cerveza"]) {
+  position: relative;
+  isolation: isolate;
+  background: var(--prize-ground);
+}
+.sc-premios--matchup:is([data-prize-theme="pareja"], [data-prize-theme="cerveza"]) .title {
+  padding-top: calc(var(--u) * 1.6);
+}
+.prize-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.prize-backdrop-main { fill: var(--prize-motif); }
+.prize-backdrop-detail { fill: var(--prize-detail); }
 .prize-matchup {
   display: grid;
   flex: 1;
@@ -850,6 +878,34 @@ html.is-reduced .sc-itinerario .it-progress i {
 .prize-contender.is-revealed .prize-contender__name {
   color: var(--changed);
 }
+
+/* ---- confesiones ---- */
+
+.sc-confessions .title { text-align: center; }
+.confession-stage {
+  --confession-sky: #91c7f2;
+  display: block;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.confession-floor { fill: var(--line); }
+.confession-desk, .confession-bin { fill: var(--raise-2); }
+.confession-edge, .confession-bin-slats { fill: var(--line-strong); }
+.confession-stage [data-paper="rosa"] { --paper: #f39ab8; }
+.confession-stage [data-paper="dorado"] { --paper: #f4ca70; }
+.confession-stage [data-paper="cielo"] { --paper: var(--confession-sky); }
+.confession-stage [data-paper="lila"] { --paper: #c2a6ee; }
+.confession-stage [data-paper="menta"] { --paper: #8adab5; }
+.confession-page { fill: var(--paper); }
+.confession-page-lines, .confession-face { fill: #352221; }
+.confession-face-mask { fill: var(--mascot); }
+.confession-tears { fill: var(--confession-sky); }
+.confession-reaction {
+  fill: var(--ink);
+  font: 5px var(--font-game);
+}
+
 .sc-premios .row {
   grid-template-columns: calc(var(--u) * 9) minmax(0, 1fr) calc(var(--u) * 70);
   min-height: calc(var(--u) * 8.4);

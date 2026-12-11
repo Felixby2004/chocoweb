@@ -6,7 +6,7 @@ Control remoto y pantalla en vivo para un evento de un solo día.
 - `/control` pide contraseña. Desde ahí se maneja todo lo que sale en `/pantalla`, en vivo y sin recargar.
 - `/jugador` muestra el saldo después de ingresar con Google mediante un correo institucional.
 
-Lo que se ve en `/pantalla` depende de lo que se haga en `/control`: contador hasta el inicio, itinerario, sorteo con ruleta, leaderboard y Premios Sistemas.
+Lo que se ve en `/pantalla` depende de lo que se haga en `/control`: contador hasta el inicio, itinerario, sorteo con ruleta, leaderboard, Premios Sistemas y Confesiones.
 
 ## Cómo correrlo
 
@@ -94,7 +94,7 @@ Abre `/pantalla` en el equipo del proyector y ponla a pantalla completa (F11). S
 
 ## Durante el evento
 
-En `/control`, a la izquierda ves lo que ve la sala y cinco botones para cambiar la escena. Las teclas `1` a `5` hacen lo mismo.
+En `/control`, a la izquierda ves lo que ve la sala y seis botones para cambiar la escena. Las teclas `1` a `6` hacen lo mismo.
 
 **Itinerario** (pestaña Itinerario): el bloque actual se mueve a mano con **Anterior**, **Siguiente** o **Marcar ahora**. La sala ve la fecha, los bloques pasados tachados, el bloque actual invertido con la placa `ahora`, el siguiente, la cuenta hasta ese siguiente bloque y una barra de progreso. Cada bloque puede llevar una actividad vinculada o quedar como `por sortear`. **Iniciar actividad** abre la pestaña Sorteo con esa actividad ya elegida (o con «Al azar» si el bloque está por sortear); el operador decide cuándo sortearla.
 
@@ -118,7 +118,9 @@ El azar sale del servidor (`crypto.randomInt`). Las pantallas solo animan el res
 
 **Música de fondo** (pestaña Música): cuando una actividad empieza a jugarse (al confirmar a los participantes o al publicar una actividad abierta) y no suena nada, el servidor elige una canción al azar de la biblioteca, sin empezar por la que sonó antes, y suena en todas las pantallas en el mismo punto. Desde ahí la música sigue sola: cuando una canción llega a su final entra otra al azar, sin repetir la anterior, con un fundido de 2 segundos (una sale mientras la otra entra). El navegador mide la duración antes de guardar una canción en Supabase. Para los archivos locales, el servidor lee las cabeceras. Una canción con duración desconocida se repite al llegar al final. La pestaña muestra «Siguiente: nombre · en 1:12». Al cerrar, cancelar o sortear otra actividad la música no se detiene: baja despacio al 25 % de su volumen y vuelve a su nivel cuando empieza la siguiente actividad. Solo «Detener» la apaga. Desde la pestaña puedes pausar y reanudar, detener, pasar a la siguiente, fijar el volumen (0 a 100 %), subir o bajar el nivel a mano, mover la canción con una barra que avanza sola o escribiendo el tiempo exacto (`1:30`), cambiar la velocidad (0,5× a 2×) o elegir una canción de la lista (desde ahí sigue al azar). Mientras haya una canción, sonando o en pausa, la música 8-bit de la sala espera; los efectos siguen. La canción usa el canal «Música»: si está apagado o en silencio, no suena. Las subidas quedan disponibles sin reiniciar ni desplegar otra vez. La cola que ya está sonando conserva su orden. Cuando empiezas una cola nueva, usa la biblioteca actual.
 
-**Premios Sistemas**: al seleccionar una carta se muestran las dos fotos sin marco, con sus nombres debajo, en orden aleatorio y sin indicar los puestos. Cada sticker se coloca en la esquina inferior derecha de su foto. Si subes solo un sticker, aparece al centro. Pulsa **Revelar en pantalla**, arriba de las categorías, para iniciar el redoble y mostrar la foto, el sticker y el nombre del ganador. Las categorías, ganadores y segundos puestos se editan en el formulario de abajo.
+**Premios Sistemas**: al seleccionar una carta se muestran las dos fotos sin marco, con sus nombres debajo, en orden aleatorio y sin indicar los puestos. «A la pareja del año» lleva un fondo con corazones pixelados y «Al borracho del año» uno con jarras de cerveza. Cada sticker se coloca en la esquina inferior derecha de su foto. Si subes solo un sticker, aparece al centro. Pulsa **Revelar en pantalla**, arriba de las categorías, para iniciar el redoble y mostrar la foto, el sticker y el nombre del ganador. Las categorías, ganadores y segundos puestos se editan en el formulario de abajo.
+
+En **Confesiones**, pulsa **Mostrar en pantalla** para que Claude lea papelitos de colores, reaccione y los tire a la papelera. La animación sigue hasta que elijas otra escena. Las confesiones se leen en persona.
 
 **Color de la pantalla** (panel de la izquierda): «Auto» sigue la hora, «Tarde» y «Noche» fijan el color de toda la sala, y las dos horas («Empieza a oscurecer» y «Ya es de noche») marcan entre qué momentos pasa de uno a otro (17:30 y 19:30 por defecto, en la zona horaria del evento). Solo se ve con «Navidad» encendida.
 

@@ -8,6 +8,8 @@ import { createNoel } from './noel.js';
 import { createDirector } from './events.js';
 import { createDuels } from './duels.js';
 import { createArena } from './arena.js';
+import { createConfessionsScene } from './confessions.js';
+import { prizeBackdrop, prizeTheme } from './prize-art.js';
 import { TENSE_FROM } from './score.js';
 import { paletteAt, nightProgress, minuteOfDay, toMinutes, DEFAULT_FROM, DEFAULT_TO } from './palette.js';
 import sound from './sound.js';
@@ -610,6 +612,7 @@ function leaderboard(root) {
 
 function premioSeleccionado(display) {
   const still = preview || motionReduced();
+  const theme = prizeTheme(display.title);
   const contender = ({ image, sticker, name }, revealed = false) => html`<figure class="prize-contender ${revealed ? 'is-revealed' : ''}">
     <div class="prize-contender__media">
       ${image || sticker ? html`<div class="prize-artwork ${image ? 'has-photo' : ''}">
@@ -621,7 +624,8 @@ function premioSeleccionado(display) {
     <figcaption class="prize-contender__name" ${revealed ? html`role="status"` : ''}>${name}</figcaption>
   </figure>`;
   const pair = display.contenders ?? [];
-  return html`<section class="sc sc-premios sc-premios--matchup ${display.revealed ? 'sc-premios--revealed' : ''}">
+  return html`<section class="sc sc-premios sc-premios--matchup ${display.revealed ? 'sc-premios--revealed' : ''}" data-prize-theme="${theme}">
+    ${prizeBackdrop(theme)}
     <h1 class="title">${display.title}</h1>
     ${display.revealed ? html`<div class="prize-matchup">
       ${contender(display, true)}
@@ -1123,7 +1127,10 @@ function sorteo(root) {
   };
 }
 
-const SCENES = { contador, itinerario, sorteo, leaderboard, premios };
+const SCENES = {
+  contador, itinerario, sorteo, leaderboard, premios,
+  confesiones: (root) => createConfessionsScene(root, { now: () => sock.now(), still: () => preview || motionReduced() }),
+};
 
 // Navidad y sorpresas se cambian desde /control (o con ?noel=0 / ?noel=1 para ensayar).
 const noelActive = () => document.documentElement.classList.contains('is-noel');
@@ -1210,7 +1217,7 @@ sock = connect({
     if (transitioning) {
       if (current.name === targetScene) current.api.update(state);
     } else if (current.name && targetScene !== current.name && !preview && !motionReduced() &&
-      !(targetScene === 'premios' && state.selectedPrizeId) &&
+      targetScene !== 'confesiones' && !(targetScene === 'premios' && state.selectedPrizeId) &&
       !(targetScene === 'sorteo' && state.draw?.phase === 'result') &&
       !(targetScene === 'leaderboard' && state.leaderboard.fromResult)) {
       transitioning = true;
@@ -1270,7 +1277,7 @@ if (!preview) {
   // Navidad (nieve y guirnalda), mascotas y sucesos al azar. Con movimiento reducido solo queda la guirnalda quieta.
   noel = createNoel({ canvas: $('#noel') });
   if (!motionReduced()) {
-    const busyNow = () => transitioning || spinning(sock?.now() ?? Date.now());
+    const busyNow = () => transitioning || current.name === 'confesiones' || spinning(sock?.now() ?? Date.now());
     mascots = createMascots({
       layer: $('#props'),
       first: params.get('mascot') === 'now' ? [1, 2] : [28, 48],

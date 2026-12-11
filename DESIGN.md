@@ -236,7 +236,7 @@ El marco superior es el prompt: `main` en tinta 2, una barra en tinta 3, `chocow
 
 Cada escena es una columna alineada a la izquierda con la dirección o el rango a la izquierda y el contenido a su derecha. El contador es la excepción: sin título, una cuadrícula de 2×2 que llena la escena. Los nombres en las ruletas usan container queries (`cqw`) para ajustarse al ancho de su celda.
 
-`/control` es una aplicación de dos columnas: a la izquierda el "control remoto" (vista previa en iframe de `/pantalla?preview=1`, lista de escenas con teclas 1 a 5 y el interruptor de música de la sala, pegajosa en escritorio), a la derecha pestañas con los paneles. Bajo `80rem` la columna izquierda baja a `23rem`, las pestañas se desplazan en horizontal y los formularios de juegos se apilan en dos columnas. Bajo `62rem` pasa a una sola columna y las escenas se vuelven fichas compactas. Bajo `48rem` las filas del itinerario se apilan en tres líneas (hora y bloque, etiqueta, botón). Bajo `30rem` el logo y los encabezados bajan a `0.8rem`. Sin desbordamiento horizontal a 390px.
+`/control` es una aplicación de dos columnas: a la izquierda el "control remoto" (vista previa en iframe de `/pantalla?preview=1`, lista de escenas con teclas 1 a 6 y el interruptor de música de la sala, pegajosa en escritorio), a la derecha pestañas con los paneles. Bajo `80rem` la columna izquierda baja a `23rem`, las pestañas se desplazan en horizontal y los formularios de juegos se apilan en dos columnas. Bajo `62rem` pasa a una sola columna y las escenas se vuelven fichas compactas. Bajo `48rem` las filas del itinerario se apilan en tres líneas (hora y bloque, etiqueta, botón). Bajo `30rem` el logo y los encabezados bajan a `0.8rem`. Sin desbordamiento horizontal a 390px.
 
 ## Elevation & Depth
 
@@ -285,6 +285,14 @@ En `/control`, cada categoría se muestra en una carta seleccionable: espacio de
 
 ### Enfrentamiento de Premios Sistemas
 El título queda centrado sobre el versus. Al elegir la categoría aparecen ambas fotos completas sobre el fondo de la sala, con el nombre debajo. El servidor conserva el lado de cada participante para que `/pantalla` y la vista previa coincidan. El sticker se coloca en la esquina inferior derecha de la foto y, si es el único archivo, ocupa el centro. La vista previa y el movimiento reducido muestran el sticker fijo. Al revelar, quedan la imagen del ganador, su sticker y el nombre en ámbar sobre el fondo de la sala.
+
+«A la pareja del año» usa corazones pixelados (`#74354f`, `#a0576c`) sobre ciruela oscuro (`#321a2e`). «Al borracho del año» usa jarras pixeladas (`#87541f`, `#b08246`) sobre marrón oscuro (`#302112`). Los motivos van hacia los bordes y el fondo de la categoría sigue visible durante el versus y al revelar al ganador.
+
+### Confesiones
+
+Claude ocupa el centro, con los papelitos a un lado y la papelera al otro. En cada vuelta cambia el color del papel y muestra una de cinco reacciones. El color y la reacción siguen el reloj compartido, con poses en pasos de 80 ms. La vista previa y el movimiento reducido dejan a Claude leyendo un papel fijo.
+
+Los papelitos son rosa `#f39ab8`, dorado `#f4ca70`, celeste `#91c7f2`, lila `#c2a6ee` y menta `#8adab5`. Las líneas del papel y los gestos de Claude usan `#352221`. Las lágrimas usan el celeste.
 
 ### Contador
 Cuatro celdas (`d`, `h`, `m`, `s`) con borde de 1px, cifras en Press Start 2P a 36u y la unidad en VT323 abajo a la derecha. Cuando cambia un segundo, solo las cifras que cambiaron caen un cuarto de su altura en cuatro pasos (`steps(4)`) y pasan de ámbar a blanco. Minutos, horas y días tienen un efecto propio y más fuerte, con tres niveles:
